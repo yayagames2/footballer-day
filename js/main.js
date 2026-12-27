@@ -15,7 +15,7 @@ const clamp = v => Math.max(0, Math.min(100, v));
 const fmt = t => String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(Math.round(t % 60)).padStart(2, '0');
 const ICON = { energy: '⚡', fitness: '💪', form: '📈', morale: '😊', coach: '🧑‍🏫', team: '🤝', fans: '📣', money: '₪' };
 const NM = { energy: 'אנרגיה', fitness: 'כושר', form: 'כושר משחק', morale: 'מצב רוח', coach: 'אמון המאמן', team: 'כימיה', fans: 'אוהדים', money: 'כסף' };
-const DEF_LOOK = { name: 'דרור', num: 10, skin: SKIN[0], hair: HAIRC[0], boots: 0x151515 };
+const DEF_LOOK = { name: '', num: 10, skin: SKIN[0], hair: HAIRC[0], boots: 0x151515 };
 const lk = () => Object.assign({}, TEAMC, S.look || DEF_LOOK, { kind: 'player', watch: S.own && S.own.watch, chain: S.own && S.own.chain });
 function setTeam(n) { TEAMS[0].n = n; WD.CFG.team = n }
 const oppTeam = () => TEAMS[S.match ? S.match.opp : nextOpp()];
@@ -102,8 +102,8 @@ function creator() { setMood('home');
   overlay('<div class="cap">צור את השחקן שלך</div>');
   const draw = () => {
     ui.innerHTML = '';
-    ui.insertAdjacentHTML('beforeend', `<div class="small">שם השחקן</div><input class="nm" id="pname" maxlength="12" value="${L.name}" aria-label="שם השחקן"><div class="small">שם הקבוצה שלך</div><input class="nm" id="tname" maxlength="16" value="${L.team || 'הפועל גדרה'}" aria-label="שם הקבוצה"><div class="small">מספר על הגב (1–99)</div><input class="nm" id="pnum" type="number" inputmode="numeric" min="1" max="99" value="${L.num}" aria-label="מספר">`);
-    const sync = () => { L.name = ($('#pname').value || L.name).trim().slice(0, 12); L.team = ($('#tname').value || 'הפועל גדרה').trim().slice(0, 16); L.num = Math.max(1, Math.min(99, parseInt($('#pnum').value) || L.num)) };
+    ui.insertAdjacentHTML('beforeend', `<div class="small">שם השחקן</div><input class="nm" id="pname" maxlength="12" value="${L.name}" placeholder="כתוב את השם שלך" aria-label="שם השחקן"><div class="small">שם הקבוצה שלך</div><input class="nm" id="tname" maxlength="16" value="${L.team || 'הפועל גדרה'}" aria-label="שם הקבוצה"><div class="small">מספר על הגב (1–99)</div><input class="nm" id="pnum" type="number" inputmode="numeric" min="1" max="99" value="${L.num}" aria-label="מספר">`);
+    const sync = () => { L.name = $('#pname').value.trim().slice(0, 12); L.team = ($('#tname').value || 'הפועל גדרה').trim().slice(0, 16); L.num = Math.max(1, Math.min(99, parseInt($('#pnum').value) || L.num)) };
     $('#pnum').onchange = () => { sync(); W.o.rebuild(Object.assign({}, TEAMC, L)); W.o.back = true };
     $('#pname').onchange = () => { sync(); W.o.rebuild(Object.assign({}, TEAMC, L)) };
     const sec = (title, items, key, render) => { ui.insertAdjacentHTML('beforeend', `<div class="small">${title}</div>`); const d = document.createElement('div'); d.className = 'opt'; items.forEach(v => { const b = mk(render(v), L[key] === (v[0] ?? v) ? 'sel' : ''); b.onclick = () => { sync(); L[key] = v[0] ?? v; W.o.rebuild(Object.assign({}, TEAMC, L)); draw() }; d.appendChild(b) }); ui.appendChild(d) };
@@ -112,7 +112,7 @@ function creator() { setMood('home');
     sec('נעליים', [0x151515, 0xffffff, 0xff2fa0, 0x00e0ff, 0xffd400, 0x7cff00], 'boots', v => `<span style="display:inline-block;width:26px;height:14px;border-radius:6px;background:#${v.toString(16).padStart(6, '0')}"></span>`);
     const r = document.createElement('div'); r.className = 'row';
     const bb = mk('🔄 גב', ''); bb.onclick = () => { W.o.back = !W.o.back }; r.appendChild(bb);
-    const go = mk('לחתימה על החוזה ✍️', 'go'); go.onclick = () => { sync(); const team = L.team; delete L.team; newCareer(L, false, team); contract() }; r.appendChild(go);
+    const go = mk('לחתימה על החוזה ✍️', 'go'); go.onclick = () => { sync(); if (!L.name) { pop('✍️ צריך לכתוב שם לשחקן', '#ffcc33'); const f = $('#pname'); f.focus(); f.style.outline = '2px solid #ffcc33'; return } const team = L.team; delete L.team; newCareer(L, false, team); contract() }; r.appendChild(go);
     ui.appendChild(r);
   };
   draw();
@@ -379,7 +379,7 @@ function hubPop(force) {
   if (p.k === 'push' || p.k === 'mock') { mate.position.set(o.me.position.x + 1.1, 0, o.me.position.z + .6); mate.rotation.y = Math.atan2(o.me.position.x - mate.position.x, o.me.position.z - mate.position.z); onceAt(mate, p.k === 'push' ? 'angry' : 'cocky', 0, 'idle') }
   let inv = null, pBall = null;
   if (p.k === 'ball') { const me = o.me; pBall = ball(W.s, me.position.x - 6, .11, me.position.z - 5); const from = pBall.position.clone(), t0 = performance.now(); o.lock = (o.now || 0) + 1.6; const roll = () => { if (!pBall.parent || pBall.userData.kicked) return; const k = Math.min(1, (performance.now() - t0) / 1500), e = 1 - Math.pow(1 - k, 2); const fwd = new THREE.Vector3(Math.sin(me.rotation.y), 0, Math.cos(me.rotation.y)); pBall.position.lerpVectors(from, new THREE.Vector3(me.position.x + fwd.x * .45, .11, me.position.z + fwd.z * .45), e); pBall.rotation.x -= .25 * (1 - k); if (k < 1) requestAnimationFrame(roll) }; roll(); turnTo(me, Math.atan2(from.x - me.position.x, from.z - me.position.z), 1, 1) }
-  if (p.k === 'invader') { inv = casual(2); const me = o.me; inv.position.set(me.position.x + 3, 0, 12); W.s.add(inv); runA(inv, 1.2); const t0 = performance.now(); const go2 = () => { if (W.o !== o || !inv.parent) return; const d = new THREE.Vector3(me.position.x + .9 - inv.position.x, 0, me.position.z + .6 - inv.position.z); if (d.length() > .15 && inv.userData.chase !== false) { inv.position.addScaledVector(d.normalize(), Math.min(d.length(), .09)); inv.rotation.y = Math.atan2(d.x, d.z); requestAnimationFrame(go2) } else { idle(inv); inv.rotation.y = Math.atan2(me.position.x - inv.position.x, me.position.z - inv.position.z); onceAt(inv, 'happyG', 0, 'idle') } }; go2(); o.lock = (o.now || 0) + 5 }
+  if (p.k === 'invader') { inv = casual(2); const me = o.me; inv.position.set(me.position.x + 3, 0, 12); W.s.add(inv); runA(inv, 1.2); const t0 = performance.now(); const go2 = () => { if (W.o !== o || !inv.parent) return; const d = new THREE.Vector3(me.position.x + .9 - inv.position.x, me.position.y, me.position.z + .6 - inv.position.z); if (d.length() > .15 && inv.userData.chase !== false) { inv.position.addScaledVector(d.normalize(), Math.min(d.length(), .09)); inv.rotation.y = Math.atan2(d.x, d.z); requestAnimationFrame(go2) } else { idle(inv); inv.rotation.y = Math.atan2(me.position.x - inv.position.x, me.position.z - inv.position.z); onceAt(inv, 'happyG', 0, 'idle') } }; go2(); o.lock = (o.now || 0) + 5 }
   const invOut = (happy) => { if (!inv) return; const f = inv; f.userData.chase = false; onceAt(f, happy ? 'jump' : 'sigh', 0, 'run'); setTimeout(() => { runA(f, 1.2); f.rotation.y = 0; const away = () => { if (!f.parent) return; f.position.z += .12; if (f.position.z < 14) requestAnimationFrame(away); else { W.s.remove(f); W.chars = W.chars.filter(c => c !== f) } }; away() }, 1200) };
   if (p.k === 'push') { o.lock = (o.now || 0) + 2.2; onceAt(o.me, 'trip', 0, 'idle'); tone(140, .2, 'sawtooth', .12) }
   narr(T(p.q));
@@ -775,9 +775,13 @@ async function playScene(ev, i, done) {
 const FRIENDS = [['jimmy', 'ג׳ימי'], ['alon', 'אלון'], ['dani', 'דני'], ['moshe', 'משה']];
 function paris(res) {
   setMood('calm'); WD.wParis(lkOut()); const o = W.o; o.mode = 'walk'; o.friends = []; o.fanT = 12; S.time = Math.max(S.time, 14 * 60);
-  if (res) { o.me.position.set(res.at[0], 0, res.at[1]); o.me.rotation.y = 0; (res.friends || []).forEach(([id, n], i) => { const f = mkFriend(id); f.userData.fid = id; f.userData.name2 = n; f.position.set(res.at[0] + (i ? -1.2 : 1.2), 0, res.at[1] + 1.2); W.s.add(f); o.friends.push(f) }) }
+  if (res) { const at = typeof res.at === 'string' ? (o.st[res.at] && o.st[res.at].out) || o.start : res.at; o.me.position.set(at[0], o.groundY(at[0], at[1]), at[1]); { const sn = typeof res.at === 'string' && o.st[res.at] && o.st[res.at].n; o.me.rotation.y = sn ? Math.atan2(-sn[1], sn[0]) : 0 } (res.friends || []).forEach(([id, n], i) => { const f = mkFriend(id); f.userData.fid = id; f.userData.name2 = n; f.position.set(at[0] + (i ? -1.2 : 1.2), o.groundY(at[0], at[1]), at[1] + 1.2); W.s.add(f); o.friends.push(f) }) }
   const cam = new THREE.Vector3(o.me.position.x, 6, o.me.position.z + 8);
-  o.camF = (dt) => { const me = o.me; const tgt = new THREE.Vector3(me.position.x, me.position.y + 5.2, me.position.z + 8.5); cam.lerp(tgt, Math.min(1, dt * 3)); W.c.position.copy(cam); W.c.lookAt(me.position.x, 1.3, me.position.z - 2) };
+  let yaw = o.me.rotation.y, dist = 8;
+  o.camF = (dt) => { const me = o.me; if (o.camSnap) { yaw = me.rotation.y } let dy = me.rotation.y - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw += dy * Math.min(1, dt * 2.2); const bx = -Math.sin(yaw), bz = -Math.cos(yaw);
+    let want = 8; for (let d = 1.2; d <= 8; d += .8) if (!o.walkable(me.position.x + bx * d, me.position.z + bz * d)) { want = Math.max(1.1, d - 1.6); break }
+    o.camYaw = yaw; dist += (want - dist) * Math.min(1, o.camSnap ? 1 : dt * (want < dist ? 10 : 2)); const tgt = new THREE.Vector3(me.position.x + bx * dist, me.position.y + 1.7 + dist * .22, me.position.z + bz * dist); cam.lerp(tgt, o.camSnap ? 1 : Math.min(1, dt * 5)); o.camSnap = 0; W.c.position.copy(cam); W.c.lookAt(me.position.x - bx * 3, me.position.y + 1.5, me.position.z - bz * 3) };
+  o.camSnap = 1;
   const base = W.u; W.u = (dt, t) => { base(dt, t); if (W.o !== o) return; parisTick(dt, t) };
   parisUI(); if (!res) say('פריז! 🗼 אחר הצהריים חופשי – תטייל, תתקשר לחברים, תאכל משהו טוב');
 }
@@ -789,16 +793,25 @@ function parisUI() {
   const ab = mk('התקרב לטבעת זוהרת', 'gold'); ab.id = 'act'; ab.disabled = true; ab.onclick = () => { click(); if (o.near) parisStation(o.near) }; a.appendChild(ab);
   const tb = mk('💬 לדבר איתה', ''); tb.id = 'talkb'; tb.style.display = 'none'; tb.onclick = () => { click(); if (o.girl) (o.girl.userData.woman ? talkGirl : talkGuy)(o.girl) }; a.appendChild(tb);
   const fb = mk(o.friends.length ? `📞 להתקשר (${o.friends.length})` : '📞 להתקשר', ''); fb.onclick = () => { click(); callFriend() }; a.appendChild(fb);
+  const xb = mk('🚕 מונית', ''); xb.onclick = () => { click(); taxi() }; a.appendChild(xb);
   const nt = document.createElement('div'); nt.className = 'small'; nt.textContent = '🛍️ קניון · 🍷 ביסטרו · ☕ קפה · 🥖 מאפייה · 🎉 מסיבה בפארק · 📸 אייפל · 🚇 מטרו הביתה'; a.appendChild(nt);
+}
+/* a Paris taxi to any spot in the city – the streets are big */
+function taxi() {
+  const o = W.o; if (o.mode !== 'walk') return; o.mode = 'busy'; input.x = input.y = 0; idle(o.me);
+  const N = { bistro: '🍷 ביסטרו', cafe: '☕ קפה', bakery: '🥖 מאפייה', mall: '🛍️ קניון', party: '🎉 מסיבה בפארק', eiffel: '📸 אייפל', home: '🚇 מטרו' };
+  const L = Object.keys(N).filter(k => o.st[k]).map(k => { const s = o.st[k], d = Math.hypot(s.x - o.me.position.x, s.z - o.me.position.z), cost = Math.max(15, Math.round(d / 6)); return { t: `${N[k]} · ₪${cost}`, k, cost, d } }).filter(x => x.d > 12);
+  btns([...L.map(x => ({ t: x.t, f: () => { if (S.money < x.cost) { pop('אין מספיק כסף למונית 💸', '#ff6b6b'); return parisUI() } mod('money', -x.cost); tone(500, .15, 'square', .06); overlay('<div class="cap">🚕 Taxi parisien… « On y va ! »</div>'); const s = o.st[x.k], at = s.out || [s.x + 1.6, s.z]; setTimeout(() => { o.me.position.set(at[0], o.groundY(at[0], at[1]), at[1]); o.me.rotation.y = s.n ? Math.atan2(-s.n[1], s.n[0]) : Math.atan2(-at[0], -at[1]); o.friends.forEach((f, i) => f.position.set(at[0] + (i ? -1.2 : 1.2), o.groundY(at[0], at[1]), at[1] + 1)); addTime(Math.round(x.d / 40) + 5); o.camSnap = 1; parisUI() }, 900) } })), { t: '↩ ביטול', c: 'go', f: parisUI }], 'לאן נוסעים? 🚕');
 }
 function parisTick(dt, t) {
   const o = W.o, me = o.me; if (o.mode !== 'walk') return;
-  const v = readMove(), sp = 5.2 * (.6 + S.energy / 250);
+  const v0 = readMove(), sp = 5.2 * (.6 + S.energy / 250), ca = (o.camYaw ?? PI) - PI, v = { m: v0.m, x: v0.x * Math.cos(ca) + v0.y * Math.sin(ca), y: -v0.x * Math.sin(ca) + v0.y * Math.cos(ca) };
   if (v.m > .1) { const nx = me.position.x + v.x * sp * dt * v.m, nz = me.position.z + v.y * sp * dt * v.m; if (o.walkable(nx, me.position.z)) me.position.x = nx; if (o.walkable(me.position.x, nz)) me.position.z = nz; turnTo(me, Math.atan2(v.x, v.y), dt, 10); v.m > .6 ? runA(me, .8 + v.m * .4) : walkA(me, 1.2) } else idle(me);
+  me.position.y = o.groundY(me.position.x, me.position.z); o.friends.forEach(f => { if (!f.userData.sit) f.position.y = o.groundY(f.position.x, f.position.z) });
   // friends follow a few steps behind
   o.friends.forEach((f, i) => { const tgt = me.position.clone().add(new THREE.Vector3(Math.sin(me.rotation.y + PI + (i ? -.6 : .6)) * 1.6, 0, Math.cos(me.rotation.y + PI + (i ? -.6 : .6)) * 1.6)); const d = tgt.clone().sub(f.position); d.y = 0; const L = d.length(); if (L > .25) { f.position.addScaledVector(d.normalize(), Math.min(L, dt * (L > 3 ? 6 : 3.5))); turnTo(f, Math.atan2(d.x, d.z), dt, 8); L > 3 ? runA(f, 1) : walkA(f, 1.1) } else { idle(f); turnTo(f, me.rotation.y, dt, 3) } });
   // cars honk if you stand on the road in front of them
-  o.cars.forEach(c => { if (Math.abs(c.position.x - me.position.x) < 1.6 && Math.abs(c.position.z - me.position.z) < 6 && Math.sign(me.position.z - c.position.z) === Math.sign(c.userData.v)) { c.userData.v *= Math.pow(.05, dt); if (!c.userData.honk) { c.userData.honk = 1; tone(380, .25, 'square', .08); setTimeout(() => tone(320, .3, 'square', .08), 280); pop('🚗 צופר! תיזהר בכביש', '#ffcc33'); setTimeout(() => c.userData.honk = 0, 3000) } } else if (Math.abs(c.userData.v) < 9) c.userData.v = Math.sign(c.userData.v || 1) * Math.min(11, Math.abs(c.userData.v) + dt * 6) });
+  o.cars.forEach(c => { const u = c.userData; const rx = me.position.x - c.position.x, rz = me.position.z - c.position.z, al = rx * u.fx + rz * u.fz, lat = Math.abs(rx * u.fz - rz * u.fx); if (al > 0 && al < 7 && lat < 1.5) { u.v = Math.max(0, u.v - dt * 30); if (!u.honk) { u.honk = 1; tone(380, .25, 'square', .08); setTimeout(() => tone(320, .3, 'square', .08), 280); pop('🚗 Attention ! תיזהר בכביש', '#ffcc33'); setTimeout(() => u.honk = 0, 3000) } } else if (u.v < u.v0) u.v = Math.min(u.v0, u.v + dt * 6) });
   let best = null, bd = 1.8; for (const k in o.st) { const s = o.st[k]; const d = Math.hypot(me.position.x - s.x, me.position.z - s.z); if (d < bd) { bd = d; best = k } }
   if (best !== o.near) { o.near = best; const ab = $('#act'); if (ab) { ab.disabled = !best; ab.innerHTML = best ? o.st[best].txt : 'התקרב לטבעת זוהרת' } }
   o.clk = (o.clk || 0) + dt; if (o.clk > 6) { o.clk = 0; S.time += 5; const cp = ov.querySelector('.cap'); if (cp) cp.textContent = `🗼 פריז · ${fmt(S.time)} · ₪${S.money.toLocaleString()}` }
@@ -818,12 +831,12 @@ function callFriend() {
     if (ch.girl) { const c = ch.girl; say(`״היי ${c.n}! רוצה לצאת לארוחה בביסטרו?״`); tone(880, .1); setTimeout(() => tone(880, .1), 400); return setTimeout(() => { o.calling = 0; play(o.me, 'idle', .3); if (S.money < 350) { say(`״בשמחה!״ – ${c.n}`); pop('אבל אין לך ₪350 לביסטרו 💸', '#ff6b6b'); return parisUI() } say(`״בשמחה! נפגש שם בעוד חצי שעה 😊״ – ${c.n}`); addTime(30); setTimeout(() => dateDinner(c), 900) }, 1500) }
     if (o.friends.length >= 2) { o.calling = 0; play(o.me, 'idle', .3); pop('יש לך כבר חבורה 😎', '#fff'); return parisUI() }
     say(`״${ch.n}! אני בפריז, בוא נצא!״`); tone(880, .1); setTimeout(() => tone(880, .1), 400);
-    setTimeout(() => { say(`״אני בא! עוד דקה אצלך 🏃״ – ${ch.n}`); const f = mkFriend(ch.id); f.userData.fid = ch.id; f.userData.name2 = ch.n; const me = o.me; f.position.set(me.position.x + (Math.random() < .5 ? -14 : 14), 0, me.position.z + 6); if (!o.walkable(f.position.x, f.position.z)) f.position.set(me.position.x, 0, me.position.z + 14); W.s.add(f); runA(f, 1.1); o.friends.push(f); o.calling = 0; play(o.me, 'idle', .3); setTimeout(() => { if (W.o === o) { onceAt(f, 'happyG', 0, 'idle'); pop(`${ch.n} הצטרף אליך! 🤝`, '#7cff7c'); mod('morale', 3) } }, 2500); parisUI() }, 1300);
+    setTimeout(() => { say(`״אני בא! עוד דקה אצלך 🏃״ – ${ch.n}`); const f = mkFriend(ch.id); f.userData.fid = ch.id; f.userData.name2 = ch.n; const me = o.me; f.position.set(me.position.x + (Math.random() < .5 ? -14 : 14), me.position.y, me.position.z + 6); if (!o.walkable(f.position.x, f.position.z)) f.position.set(me.position.x, me.position.y, me.position.z + 14); W.s.add(f); runA(f, 1.1); o.friends.push(f); o.calling = 0; play(o.me, 'idle', .3); setTimeout(() => { if (W.o === o) { onceAt(f, 'happyG', 0, 'idle'); pop(`${ch.n} הצטרף אליך! 🤝`, '#7cff7c'); mod('morale', 3) } }, 2500); parisUI() }, 1300);
   });
 }
 function streetFan() {
   const o = W.o, me = o.me; if (o.mode !== 'walk') return; const p = o.walkers.reduce((b, w2) => { const d = w2.position.distanceTo(me.position); return d < (b ? b.position.distanceTo(me.position) : 14) ? w2 : b }, null); if (!p) return;
-  o.mode = 'busy'; input.x = input.y = 0; idle(me); p.userData.talk2 = 1; p.position.set(me.position.x + 1, 0, me.position.z + .6); if (!o.walkable(p.position.x, p.position.z)) p.position.set(me.position.x - 1, 0, me.position.z + .6); p.rotation.y = Math.atan2(me.position.x - p.position.x, me.position.z - p.position.z); me.rotation.y = Math.atan2(p.position.x - me.position.x, p.position.z - me.position.z); idle(p); onceAt(p, 'happyG', 0, 'idle');
+  o.mode = 'busy'; input.x = input.y = 0; idle(me); p.userData.talk2 = 1; p.position.set(me.position.x + 1, me.position.y, me.position.z + .6); if (!o.walkable(p.position.x, p.position.z)) p.position.set(me.position.x - 1, me.position.y, me.position.z + .6); p.rotation.y = Math.atan2(me.position.x - p.position.x, me.position.z - p.position.z); me.rotation.y = Math.atan2(p.position.x - me.position.x, p.position.z - me.position.z); idle(p); onceAt(p, 'happyG', 0, 'idle');
   const ask = rnd([['״Excusez-moi! אתה השחקן מהטלוויזיה?! אפשר סלפי?״', 'selfie'], ['״וואו! אפשר חתימה על הכובע שלי?״', 'sign'], ['״יש לך דקה? הבן שלי מעריץ אותך!״', 'sign']]);
   say(ask[0], p);
   const back = () => { p.userData.talk2 = 0; walkA(p); parisUI() };
@@ -835,28 +848,28 @@ function parisStation(k) {
   const o = W.o, me = o.me, fr = o.friends; o.mode = 'busy'; input.x = input.y = 0; idle(me);
   const done = (mins) => { addTime(mins); parisUI() };
   const sitAt = (x, z, ry) => { me.userData.sit = true; me.position.set(x, WD.sitY(.47), z); me.rotation.y = ry; play(me, 'sitIdle', .2); fr.forEach((f, i) => { f.userData.sit = true; f.position.set(x + (i ? -1.1 : 1.1) * Math.cos(ry), WD.sitY(.47), z - (i ? -1.1 : 1.1) * Math.sin(ry)); f.rotation.y = ry + (i ? -1 : 1) * PI / 2 + PI; play(f, 'sitIdle', .2) }) };
-  const standUp = () => { [me, ...fr].forEach(p => { p.userData.sit = false; p.position.y = 0; idle(p) }) };
+  const standUp = () => { [me, ...fr].forEach(p => { p.userData.sit = false; p.position.y = o.groundY ? o.groundY(p.position.x, p.position.z) : 0; idle(p) }) };
   if (k === 'home') { setMood('home'); overlay('<div class="cap">🚇 נוסע הביתה במטרו...</div>'); return cont('הביתה 🏠', () => { S.time = Math.max(S.time, 18 * 60); evening() }) }
   if (k === 'bistro') {
     if (S.money < 350) { pop('אין מספיק כסף לביסטרו (₪350) 💸', '#ff6b6b'); return parisUI() }
-    sitAt(3.6, 11.5, PI / 2); const camB0 = o.camF; o.camF = (dt) => { W.c.position.lerp(new THREE.Vector3(.4, 1.9, 9.8), Math.min(1, dt * 3)); W.c.lookAt(3.6, 1.0, 11.8) }; overlay(`<div class="cap">🍷 Le Petit Bistro${fr.length ? ' – עם ' + fr.map(f => f.userData.name2).join(' ו') : ''}</div>`);
+    const SB = o.st.bistro; sitAt(SB.seat.x, SB.seat.z, SB.seat.ry); me.position.y += o.groundY(SB.seat.x, SB.seat.z); const camB0 = o.camF; o.camF = (dt) => { W.c.position.lerp(new THREE.Vector3(...SB.cam), Math.min(1, dt * 3)); W.c.lookAt(SB.tab[0], SB.tab[1] + 1, SB.tab[2]) }; overlay(`<div class="cap">🍷 Le Petit Bistro${fr.length ? ' – עם ' + fr.map(f => f.userData.name2).join(' ו') : ''}</div>`);
     say('״Bonjour! מה תרצה להזמין?״ – המלצר');
     return foodPick(shuffle(FOODS.dinner).slice(0, 3), 1, sel => eatScene(me, sel[0].e, 3, '🍽️ בתיאבון! הקש לכל ביס', () => { fx(sel[0].fx); mod('money', -350); fr.forEach(f => talk(f, 2)); if (fr.length) { mod('team', 2 * fr.length); say(`״איזה ערב!״ – ${fr[0].userData.name2}`) } standUp(); cont('המשך לטייל ←', () => { o.camF = camB0; done(70) }) }));
   }
   if (k === 'cafe') {
-    sitAt(-3.6, -14.3, -PI / 2); const camB1 = o.camF; o.camF = (dt) => { W.c.position.lerp(new THREE.Vector3(-.4, 1.9, -12.2), Math.min(1, dt * 3)); W.c.lookAt(-3.6, 1.0, -14.3) }; overlay('<div class="cap">☕ Café Lumière</div>');
+    const SC = o.st.cafe; sitAt(SC.seat.x, SC.seat.z, SC.seat.ry); me.position.y += o.groundY(SC.seat.x, SC.seat.z); const camB1 = o.camF; o.camF = (dt) => { W.c.position.lerp(new THREE.Vector3(...SC.cam), Math.min(1, dt * 3)); W.c.lookAt(SC.tab[0], SC.tab[1] + 1, SC.tab[2]) }; overlay('<div class="cap">☕ Café Lumière</div>');
     return eatScene(me, '☕', 2, '☕ אספרסו צרפתי – לגימה', () => eatScene(me, '🥐', 3, '🥐 קרואסון חמאה – הקש לכל ביס', () => { mod('energy', 8); mod('money', -60); mod('morale', 2); standUp(); cont('המשך לטייל ←', () => { o.camF = camB1; done(35) }) }));
   }
   if (k === 'bakery') { addTime(20); return bakery() }
   if (k === 'mall') { addTime(15); return mall() }
   if (k === 'eiffel') {
-    me.rotation.y = 0; overlay('<div class="cap">📸 מגדל אייפל</div>'); const camB = o.camF; o.camF = (dt) => { W.c.position.lerp(new THREE.Vector3(me.position.x + .8, 1.5, me.position.z + 4.2), Math.min(1, dt * 3)); W.c.lookAt(me.position.x, 4.2, me.position.z - 8) };
-    fr.forEach((f, i) => { f.position.set(me.position.x + (i ? -1 : 1), 0, me.position.z); f.rotation.y = 0; idle(f) });
+    const E0 = o.eiffel, ea = Math.atan2(E0.x - me.position.x, E0.z - me.position.z); me.rotation.y = ea + PI; overlay('<div class="cap">📸 מגדל אייפל</div>'); const camB = o.camF; o.camF = (dt) => { const bx = -Math.sin(ea), bz = -Math.cos(ea); W.c.position.lerp(new THREE.Vector3(me.position.x + bx * 7 + bz * .8, me.position.y + 1.1, me.position.z + bz * 7 - bx * .8), Math.min(1, dt * 3)); W.c.lookAt(E0.x, 10, E0.z) };
+    fr.forEach((f, i) => { f.position.set(me.position.x + (i ? -1 : 1) * Math.cos(ea), me.position.y, me.position.z - (i ? -1 : 1) * Math.sin(ea)); f.rotation.y = me.rotation.y; idle(f) });
     return choice([{ t: '😎 פוזה מגניבה', c: 'cocky' }, { t: '🙌 קפיצה מול המגדל', c: 'jump' }, { t: '🕺 ריקוד', c: 'dance2' }], 'איזו תמונה?', ch => { onceAt(me, ch.c, 0, 'idle'); fr.forEach(f => onceAt(f, ch.c === 'dance2' ? 'dance' : ch.c, 0, 'idle')); setTimeout(() => { shutter(); flashFx(); mod('fans', 3); mod('morale', 3); pop('📸 התמונה עלתה – 50K לייקים!', '#fff'); setTimeout(() => { o.camF = camB; cont('המשך לטייל ←', () => done(25)) }, 900) }, 900) });
   }
   if (k === 'party') {
-    setMood('party'); const P = o.party; me.position.set(0, 0, -100.5); me.rotation.y = PI; fr.forEach((f, i) => { f.position.set(i ? -1.4 : 1.4, 0, -100.2); f.rotation.y = PI; play(f, i ? 'rumba' : 'dance', .2) });
-    const camB = o.camF; o.camF = (dt, t) => { W.c.position.set(Math.sin(t * .3) * 6, 2.6, -100 + Math.cos(t * .3) * 6); W.c.lookAt(0, 1.2, -100) };
+    setMood('party'); const P = o.party, pc = P.center, sx = Math.sin(P.ry), sz = Math.cos(P.ry); me.position.set(pc.x + sx * .5, pc.y, pc.z + sz * .5); me.rotation.y = P.ry + PI; fr.forEach((f, i) => { f.position.set(pc.x + sx * .2 + sz * (i ? -1.4 : 1.4), pc.y, pc.z + sz * .2 - sx * (i ? -1.4 : 1.4)); f.rotation.y = P.ry + PI; play(f, i ? 'rumba' : 'dance', .2) });
+    const camB = o.camF; o.camF = (dt, t) => { W.c.position.set(pc.x + Math.sin(t * .3) * 6, pc.y + 2.6, pc.z + Math.cos(t * .3) * 6); W.c.lookAt(pc.x, pc.y + 1.2, pc.z) };
     overlay('<div class="cap">🎉 מסיבה בפארק מול האייפל!</div>');
     const moves = ['dance', 'rumba', 'dance2', 'breakdance', 'cartwheel', 'dance'];
     return beatGame('רקוד בקצב! לחץ כשהעיגול ירוק', 8, h => play(me, moves[h % moves.length], .2)).then(hits => {
@@ -898,7 +911,7 @@ function talkGuy(p) {
 function talkGirl(p, approached) {
   const o = W.o, me = o.me; if (o.mode !== 'walk' && !approached) return; o.mode = 'busy'; input.x = input.y = 0; idle(me);
   p.userData.talk2 = 1; idle(p); const c = contactOf(p); let chem = Math.random() * .6 + S.morale / 120 + S.fans / 160; let asked = false, gotNum = (S.contacts || []).some(x => x.n === c.n);
-  if (approached) { p.position.set(me.position.x + .9, 0, me.position.z + .5); if (!o.walkable(p.position.x, p.position.z)) p.position.set(me.position.x - .9, 0, me.position.z + .5) }
+  if (approached) { p.position.set(me.position.x + .9, me.position.y, me.position.z + .5); if (!o.walkable(p.position.x, p.position.z)) p.position.set(me.position.x - .9, me.position.y, me.position.z + .5) }
   me.rotation.y = Math.atan2(p.position.x - me.position.x, p.position.z - me.position.z); p.rotation.y = me.rotation.y + PI;
   const camB = o.camF; let cf0 = 1; o.camF = (dt) => { const mid = me.position.clone().lerp(p.position, .5); const side = new THREE.Vector3(Math.cos(me.rotation.y), 0, -Math.sin(me.rotation.y)); W.c.position.lerp(mid.clone().addScaledVector(side, 3.2).add(new THREE.Vector3(0, 1.7, 0)), cf0 ? 1 : Math.min(1, dt * 3)); cf0 = 0; W.c.lookAt(mid.x, 1.45, mid.z) };
   overlay(`<div class="cap">💬 ${c.n}</div>`);
@@ -927,9 +940,9 @@ function talkGirl(p, approached) {
 function dateDinner(c) {
   const o = W.o, me = o.me; o.mode = 'busy'; input.x = input.y = 0; o.friends.forEach(f => f.visible = false); setMood('home');
   const her = person(c.look); W.s.add(her);
-  me.userData.sit = true; me.position.set(3.6, WD.sitY(.47), 11.5); me.rotation.y = PI / 2; play(me, 'sitIdle', .2);
-  her.userData.sit = true; her.position.set(4.75, WD.sitY(.47), 11.5); her.rotation.y = -PI / 2; play(her, 'sitIdle', .2);
-  const camB = o.camF; o.camF = (dt) => { W.c.position.lerp(new THREE.Vector3(4.2, 1.8, 13.9), Math.min(1, dt * 3)); W.c.lookAt(4.15, 1.0, 11.5) };
+  const SB = o.st.bistro, gy = o.groundY(SB.seat.x, SB.seat.z); me.userData.sit = true; me.position.set(SB.seat.x, gy + WD.sitY(.47), SB.seat.z); me.rotation.y = SB.seat.ry; play(me, 'sitIdle', .2);
+  her.userData.sit = true; her.position.set(SB.seat2.x, gy + WD.sitY(.47), SB.seat2.z); her.rotation.y = SB.seat2.ry; play(her, 'sitIdle', .2);
+  const camB = o.camF; o.camF = (dt) => { W.c.position.lerp(new THREE.Vector3(...SB.cam), Math.min(1, dt * 3)); W.c.lookAt(SB.tab[0], SB.tab[1] + 1, SB.tab[2]) };
   overlay(`<div class="cap">🍷 דייט ב-Le Petit Bistro עם ${c.n}</div>`); let chem = .8 + S.morale / 150;
   const Q = [[`״אז... איך זה להיות שחקן כדורגל?״`, [['😊 ״זה חלום – אבל גם המון עבודה״', .4], ['😎 ״אני הכי טוב בליגה, ברור״', -.2], ['❓ ״עזבי כדורגל – ספרי לי עלייך״', .5]]],
     [`״מה אתה הכי אוהב לעשות כשאין אימון?״`, [['🎮 ״משחקים עם החבר׳ה״', .1], ['🗼 ״לטייל בעיר, כמו היום״', .4], ['😴 ״לישון 14 שעות״', .2]]],
@@ -938,7 +951,7 @@ function dateDinner(c) {
   const ask = () => { if (qi >= Q.length) return food(); const [q, A] = Q[qi++]; talk(her, 2); say(`${q} – ${c.n}`, her); btns(A.map(([t, v]) => ({ t, f: () => { chem += v; talk(me, 1.6); setTimeout(() => { if (v > .25) { onceAt(her, 'happyG', 0, 'sitIdle'); pop('💕', '#ff9bd2') } else if (v < 0) { onceAt(her, 'sigh', 0, 'sitIdle'); pop('😬', '#ffcc33') } ask() }, 1200) } })), 'מה עונים?') };
   const food = () => { say(`״Bonjour! מה תזמינו?״ – המלצר`); foodPick(shuffle(FOODS.dinner).slice(0, 3), 1, sel => eatScene(me, sel[0].e, 3, '🍽️ בתיאבון! הקש לכל ביס', () => { fx(sel[0].fx); mod('money', -350); mod('morale', 3); addTime(80); after() })) };
   const after = () => {
-    const stand = () => { [me, her].forEach(p => { p.userData.sit = false; p.position.y = 0; idle(p) }); me.position.set(3.6, 0, 10.4); her.position.set(4.4, 0, 10.4); me.rotation.y = PI / 2; her.rotation.y = -PI / 2 };
+    const stand = () => { [me, her].forEach(p => { p.userData.sit = false; p.position.y = 0; idle(p) }); const ox = SB.out[0], oz = SB.out[1], tx = -SB.n[1], tz = SB.n[0]; me.position.set(ox - tx * .4, o.groundY(ox, oz), oz - tz * .4); her.position.set(ox + tx * .4, o.groundY(ox, oz), oz + tz * .4); me.rotation.y = Math.atan2(tx, tz); her.rotation.y = Math.atan2(-tx, -tz) };
     const bye = (t) => { stand(); say(t); setTimeout(() => { W.s.remove(her); o.friends.forEach(f => f.visible = true); o.camF = camB; cont('המשך לטייל ←', parisUI) }, 1200) };
     if (chem < 1.2) { onceAt(her, 'sigh', 0, 'sitIdle'); return btns([{ t: '👋 להיפרד', c: 'go', f: () => bye(`״היה נחמד... ביי ${S.look.name}״ – ${c.n}`) }], 'נראה שלא כל כך היה קליק 😅') }
     const herFirst = Math.random() < .45;
@@ -1027,7 +1040,7 @@ function mallFans() {
 function mallSpot(k) {
   const o = W.o, me = o.me; o.mode = 'busy'; input.x = input.y = 0; idle(me);
   const keep = keepOf(o);
-  if (k === 'exit') { overlay('<div class="cap">🚪 יוצא חזרה לרחוב</div>'); return setTimeout(() => paris({ at: [-14, 1.6], friends: keep }), 300) }
+  if (k === 'exit') { overlay('<div class="cap">🚪 יוצא חזרה לרחוב</div>'); return setTimeout(() => paris({ at: 'mall', friends: keep }), 300) }
   if (k === 'stage') return concert();
   addTime(10);
   if (k === 'games') return gamesShop(keep);
@@ -1132,7 +1145,7 @@ function bakerySpot(k) {
   if (k === 'basket') { if (o.hasB) return pop('כבר יש לך סל 🧺', '#fff'); o.hasB = true; o.cb.visible = true; tone(700, .05); pop('🧺 לקחת סל קניות', '#7cff7c'); return bakeryUI() }
   if (k === 'exit') {
     if (o.basket.length && !o.paid) { o.mode = 'busy'; expr(o.baker, 'shout'); onceAt(o.baker, 'angry', 0, 'idle'); say('״Monsieur! היי! לא שילמת על הסל!״ 😠', o.baker); return cont('אופס... לחזור לקופה', bakeryUI) }
-    o.mode = 'busy'; overlay('<div class="cap">🚪 יוצא חזרה לרחוב</div>'); return setTimeout(() => paris({ at: [14, -1.6], friends: o.keep }), 300);
+    o.mode = 'busy'; overlay('<div class="cap">🚪 יוצא חזרה לרחוב</div>'); return setTimeout(() => paris({ at: 'bakery', friends: o.keep }), 300);
   }
   if (k === 'pay') {
     if (!o.basket.length) { say('״הסל ריק! תבחר משהו טעים 😊״', o.baker); return }
@@ -1444,7 +1457,7 @@ function attackMoment() {
     if (st === 'end') { endT += dt; if (out === 'goal' || out === 'assist') { play(me, me.userData.cel || 'jump'); me.rotation.y = 0 } else idle(me) }
     // camera
     const cz = Math.max(me.position.z, -44); W.c.position.lerp(new THREE.Vector3(me.position.x * .75, 7.5, cz + 10.5), Math.min(1, dt * 4)); W.c.lookAt(me.position.x * .55, 0, cz - 9);
-    MW.sun.position.set(me.position.x + 12, 30, me.position.z + 14); MW.sun.target.position.set(me.position.x, 0, me.position.z);
+    MW.sun.position.set(me.position.x + 12, 30, me.position.z + 14); MW.sun.target.position.set(me.position.x, me.position.y, me.position.z);
   };
 }
 function defendMoment() {
@@ -1486,8 +1499,8 @@ function defendMoment() {
     } else idle(att);
     if (o.shot) { const s = o.shot; s.t += dt * 2.2; const k = Math.min(1, s.t); bl.position.lerpVectors(s.from, s.to, k); bl.position.y += Math.sin(k * PI) * .6; gk.position.x += ((s.goal ? -s.to.x * .4 : s.to.x) - gk.position.x) * Math.min(1, dt * 4); if (!s.goal) bend(gk, { LeftArm: [2, 0, 0], RightArm: [-(-2), 0, 0] }) }
     if (st === 'won') { bl.position.set(me.position.x, .11, me.position.z - .5); bend(me, { LeftArm: [2.2, 0, 0], RightArm: [-(-2.2), 0, 0] }) }
-    W.c.position.lerp(new THREE.Vector3(me.position.x * .7, 8, Math.min(me.position.z, 46) - 9.5), Math.min(1, dt * 4)); W.c.lookAt(me.position.x * .5, 0, me.position.z + 8);
-    MW.sun.position.set(me.position.x + 12, 30, me.position.z + 14); MW.sun.target.position.set(me.position.x, 0, me.position.z);
+    W.c.position.lerp(new THREE.Vector3(me.position.x * .7, 8, Math.min(me.position.z, 46) - 9.5), Math.min(1, dt * 4)); W.c.lookAt(me.position.x * .5, me.position.y, me.position.z + 8);
+    MW.sun.position.set(me.position.x + 12, 30, me.position.z + 14); MW.sun.target.position.set(me.position.x, me.position.y, me.position.z);
   };
 }
 function decisionMoment() {
@@ -1681,7 +1694,7 @@ function transferTalk(pos, avg, again) { setMood('tense');
     const models = {}; for (let i = 0; i < 3; i++) models[files[i][0]] = await toGLB(txts[i]);
     const gltf = null; setModels(models, JSON.parse(txts[3]));
     hud();
-    window.__G = { setGfx, DBG, talkGuy, bend, idle, talkGirl, dateDinner, atMine, atHers, hub, mall, mallSpot, mallFans, gamesShop, clothesShop, sushiBar, concert, bakery, bakerySpot, paris, parisStation, callFriend, streetFan, buy, night, hubPop, scrollPhone, eatScene, transferTalk, playScene, adShoot, sprintRace, input, S, contract, gymSession, runToTraining, subScene, shop, phoneEvent, skipToMatch, nextSeg, creator, titleScreen, startDay, bedroom, kitchen, commute, hub, locker, kickoff, pressConf, fansScene, evening, matchMorning, seasonEnd, newCareer, attackMoment, defendMoment, matchWorld, runDrill, W, coachOffice };
+    window.__G = { taxi, setGfx, DBG, talkGuy, bend, idle, talkGirl, dateDinner, atMine, atHers, hub, mall, mallSpot, mallFans, gamesShop, clothesShop, sushiBar, concert, bakery, bakerySpot, paris, parisStation, callFriend, streetFan, buy, night, hubPop, scrollPhone, eatScene, transferTalk, playScene, adShoot, sprintRace, input, S, contract, gymSession, runToTraining, subScene, shop, phoneEvent, skipToMatch, nextSeg, creator, titleScreen, startDay, bedroom, kitchen, commute, hub, locker, kickoff, pressConf, fansScene, evening, matchMorning, seasonEnd, newCareer, attackMoment, defendMoment, matchWorld, runDrill, W, coachOffice };
     if (location.hash.startsWith('#t-')) return; titleScreen();
   } catch (e) { console.error(e); LD.textContent = 'שגיאה בטעינה – רענן את הדף (' + (e && e.message || e) + ')' }
 })();

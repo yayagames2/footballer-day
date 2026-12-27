@@ -73,11 +73,8 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 export function newWorld(bg, fov = 50) {
-  W.s.traverse(o => {
-    if (o.isSkinnedMesh || o.userData.keep) return;
-    if (o.geometry) o.geometry.dispose();
-    if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose() });
-  });
+  const disp = o => { if (o.userData.keep) return; if (!o.isSkinnedMesh) { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose() }) } o.children.forEach(disp) };
+  disp(W.s);
   W.c.children.slice().forEach(c => W.c.remove(c));
   W.s = new THREE.Scene(); W.s.background = new THREE.Color(bg);
   W.c = new THREE.PerspectiveCamera(fov, 1, .1, 400);
