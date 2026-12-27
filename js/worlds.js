@@ -520,7 +520,64 @@ function parisCars() {
   PCARS = fetch('paris/cars.json').then(r => r.json()).then(j => Promise.all(Object.keys(j).map(k => { const s = atob(j[k]), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder); return new Promise((ok, no) => L.parse(b.buffer, '', gl => ok(gl.scene), no)) }))).catch(e => { console.warn('cars', e); return [] });
   return PCARS;
 }
+export const parisCarsP = () => parisCars();
+export function parisCollide(p, r) { const x = p.x, z = p.z; collide(p, r, null, true); return Math.abs(p.x - x) > 1e-3 || Math.abs(p.z - z) > 1e-3 }
 const inPoly = (v, x, z) => { let c = false; for (let i = 0, j = v.length - 1; i < v.length; j = i++) { const a = v[i], b = v[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) c = !c } return c };
+
+/* ---------- open-world Paris: things to do every few metres ---------- */
+export const ATTR = [
+  ['paint', '🎨', 'צייר רחוב – פורטרט', 0xc2185b, 'easel'], ['busker', '🎻', 'נגן רחוב', 0x6a1b9a, 'stage'], ['crepe', '🥞', 'דוכן קרפים', 0xff8fab, 'stall'],
+  ['flowers', '💐', 'דוכן פרחים', 0xe91e63, 'stall'], ['kidsball', '⚽', 'כדורגל עם ילדים', 0x2e7d32, 'goal'], ['hoop', '🏀', 'מגרש כדורסל', 0xff6f00, 'hoop'],
+  ['carousel', '🎠', 'קרוסלה', 0xffc107, 'carousel'], ['books', '📚', 'דוכן ספרים', 0x5d4037, 'stall'], ['cruise', '🚤', 'שייט בסן', 0x0277bd, 'pier'],
+  ['mime', '🎭', 'מופע פנטומימה', 0x424242, 'stage'], ['shoot', '🎯', 'דוכן קליעה', 0xd32f2f, 'stall'], ['booth', '📸', 'תא צילום', 0x00897b, 'booth'],
+  ['barber', '💈', 'מספרה – תספורת חדשה', 0x1565c0, 'stall'], ['yoga', '🧘', 'יוגה בפארק', 0x7cb342, 'mat'], ['icecream', '🍦', 'עגלת גלידה', 0xb88aff, 'stall'],
+  ['skate', '🛹', 'סקייטפארק', 0x546e7a, 'ramp'], ['lotto', '🎟️', 'קיוסק לוטו', 0xfbc02d, 'stall'], ['arcade', '🕹️', 'ארקייד', 0x7b2cbf, 'booth'],
+  ['souvenir', '🗼', 'חנות מזכרות', 0x0097a7, 'stall'], ['spa', '💆', 'ספא ועיסוי', 0x8d6e63, 'booth'], ['cards', '🃏', 'קלפים בבית קפה', 0x33691e, 'table'],
+  ['club', '🪩', 'מועדון לילה Le Club', 0xff2fa0, 'club'], ['wish', '🪙', 'מטבע משאלה במזרקה', 0x90caf9, 'none'], ['fanmeet', '✍️', 'מפגש אוהדים', 0xd62828, 'stage'],
+  ['gym', '🏋️', 'מתקני כושר', 0x455a64, 'bars'], ['chess', '♟️', 'שחמט ענק', 0x212121, 'chess']];
+export function placeAttractions(w, st, ring, groundY, walkable) {
+  const used = Object.values(st).map(s => [s.x, s.z]); const out = {}; const anim = [];
+  const cand = SPOTS.filter(s => { const r = Math.hypot(s.x, s.z); return r > 28 && r < 175 }).sort((a, b) => Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x));
+  const pick = (minD) => { for (const s of cand) { if (used.some(([x, z]) => Math.hypot(x - s.x, z - s.z) < minD)) continue; used.push([s.x, s.z]); return s } return null };
+  ATTR.forEach(([k, em, name, col, prop], i) => {
+    let s;
+    if (k === 'wish') { const a = .9; s = { x: Math.cos(a) * 9.4, z: Math.sin(a) * 9.4, nx: Math.cos(a), nz: Math.sin(a) } } else s = pick(i < 20 ? 24 : 18) || pick(12);
+    if (!s) return; const x = s.x, z = s.z, y = groundY(x, z), nx = s.nx, nz = s.nz, ry = Math.atan2(-nx, -nz);
+    const g = new THREE.Group(); g.position.set(x - nx * .5, y, z - nz * .5); g.rotation.y = Math.atan2(nx, nz); w.s.add(g);
+    const sign = emojiSprite(em, 1.1); sign.position.set(0, 3.3, 0); g.add(sign);
+    if (prop === 'stall' || prop === 'booth' || prop === 'easel') { add(g, B(2.2, 1, 1), 0xf5f0e6, 0, .5, 0); const aw = add(g, B(2.5, .1, 1.4), col, 0, 2.3, .2); aw.rotation.x = .25;[-1.1, 1.1].forEach(a => add(g, C(.04, .04, 2.3, 6), 0x333333, a, 1.15, .7)); if (prop === 'booth') add(g, B(1.4, 2.2, 1.2), col, 1.8, 1.1, -.2); if (prop === 'easel') { const ea = add(g, B(.9, 1.2, .05), 0xffffff, -1.6, 1.4, .4); ea.rotation.x = -.2 } }
+    else if (prop === 'stage') { add(g, C(1.3, 1.3, .25, 20), col, 0, .12, 0); add(g, B(.5, .8, .4), 0x222222, 1.3, .4, -.6) }
+    else if (prop === 'goal') { const gm = mat(0xffffff); add(g, B(.08, 1.2, .08), gm, -1.5, .6, -.6); add(g, B(.08, 1.2, .08), gm, 1.5, .6, -.6); add(g, B(3.1, .08, .08), gm, 0, 1.2, -.6); ball(g, .4, .12, .6) }
+    else if (prop === 'hoop') { add(g, C(.07, .07, 3, 8), 0x555555, 0, 1.5, -.8); add(g, B(1.1, .7, .05), 0xffffff, 0, 3, -.7); const r = new THREE.Mesh(new THREE.TorusGeometry(.23, .025, 6, 16), mat(0xff5722)); r.rotation.x = PI / 2; r.position.set(0, 2.75, -.45); g.add(r); sign.position.y = 3.9 }
+    else if (prop === 'carousel') { const c = new THREE.Group(); g.add(c); add(c, C(2.2, 2.2, .25, 24), 0xfff3e0, 0, .2, 0); const rf = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.2, 12), mat(col)); rf.position.y = 3; c.add(rf); for (let k2 = 0; k2 < 6; k2++) { const a = k2 / 6 * PI * 2; add(c, C(.03, .03, 2.6, 6), 0xd4af37, Math.cos(a) * 1.6, 1.5, Math.sin(a) * 1.6); const hs = emojiSprite('🐎', .7); hs.position.set(Math.cos(a) * 1.6, 1.1, Math.sin(a) * 1.6); c.add(hs) } add(c, C(.25, .25, 2.8, 10), 0xd4af37, 0, 1.6, 0); anim.push(t => c.rotation.y = t * .6); sign.position.y = 4.2 }
+    else if (prop === 'pier') { add(g, B(3, .2, 2), 0x8d6e63, 0, .1, 0); const bt = add(g, B(1.4, .5, 3.4), 0xffffff, 2.4, .25, 0); add(g, B(1, .5, 1.2), 0x0277bd, 2.4, .7, -.3) }
+    else if (prop === 'mat') { [-1, 0, 1].forEach(a => add(g, B(.7, .03, 1.7), [0x7cb342, 0xff7043, 0x42a5f5][a + 1], a * 1, .02, 0)) }
+    else if (prop === 'ramp') { const r = add(g, B(2.6, .08, 2.2), 0x90a4ae, 0, .55, 0); r.rotation.x = -.45; add(g, B(2.6, 1, .1), 0x78909c, 0, .5, -1) }
+    else if (prop === 'table') { add(g, C(.45, .45, .04, 16), 0x2e7d32, 0, .76, 0); add(g, C(.04, .06, .76, 8), 0x222222, 0, .38, 0) }
+    else if (prop === 'club') { add(g, B(3, 3, .3), 0x111111, 0, 1.5, -.8); const n = add(g, B(2.6, .5, .1), col, 0, 2.6, -.6); n.material.emissive = new THREE.Color(col); n.material.emissiveIntensity = 1.4; add(g, C(.03, .03, 1, 6), 0xd4af37, -1, .5, .3); add(g, C(.03, .03, 1, 6), 0xd4af37, 1, .5, .3); add(g, B(2, .05, .05), 0xb71c1c, 0, .9, .3) }
+    else if (prop === 'bars') { [-1, 0, 1].forEach(a => { add(g, C(.04, .04, 2.2, 6), 0x37474f, a, 1.1, -.4) }); add(g, B(2.2, .05, .05), 0x37474f, 0, 2.2, -.4) }
+    else if (prop === 'chess') { const cb = add(g, B(3, .03, 3), 0xeeeeee, 0, .02, 0); for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if ((a + b) % 2) add(g, B(.75, .035, .75), 0x222222, -1.125 + a * .75, .025, -1.125 + b * .75); [[-1.1, .5, 0xffffff], [.4, -.4, 0x111111]].forEach(([a, b, c2]) => add(g, C(.18, .25, .8, 10), c2, a, .4, b)) }
+    const rx = x + nx * 1.6, rz = z + nz * 1.6; ring('a:' + k, rx, rz, em + ' ' + name, col, { out: [rx + nx * 1.2, rz + nz * 1.2], n: [nx, nz], g, prop });
+    out[k] = st['a:' + k];
+  });
+  return { out, anim };
+}
+export function dogModel() {
+  const g = new THREE.Group(), fur = mat(0x8d5a2b), dk = mat(0x3e2723);
+  const body = add(g, B(.34, .3, .75), fur, 0, .45, 0); const head = add(g, B(.28, .26, .3), fur, 0, .68, .45); add(g, B(.14, .1, .14), dk, 0, .62, .64);
+  [-.1, .1].forEach(x => { const e = add(g, B(.07, .14, .04), dk, x, .84, .42); e.rotation.z = x * 2 }); const tail = add(g, B(.05, .05, .3), fur, 0, .62, -.45); tail.rotation.x = .7;
+  const legs = [[-.11, .25], [.11, .25], [-.11, -.25], [.11, -.25]].map(([x, z]) => { const l = new THREE.Group(); l.position.set(x, .32, z); g.add(l); add(l, B(.08, .32, .08), fur, 0, -.16, 0); return l });
+  g.userData.run = (t, sp) => { legs.forEach((l, i) => l.rotation.x = Math.sin(t * 14 * sp + (i % 2 ? 0 : PI) + (i > 1 ? PI / 2 : 0)) * .7 * sp); tail.rotation.y = Math.sin(t * 20) * .6; head.position.y = .68 + Math.abs(Math.sin(t * 14)) * .03 * sp };
+  g.traverse(o => { if (o.isMesh) o.castShadow = true }); return g;
+}
+export function scooterModel(col = 0x1e88e5) {
+  const g = new THREE.Group(), pm = mat(col, { metalness: .4, roughness: .35 }), dk = mat(0x1a1a1a);
+  [-.62, .62].forEach(z => { const w = new THREE.Mesh(new THREE.TorusGeometry(.22, .08, 8, 16), dk); w.rotation.y = PI / 2; w.position.set(0, .3, z); g.add(w) });
+  add(g, B(.34, .14, 1.1), pm, 0, .42, 0); add(g, B(.38, .28, .55), pm, 0, .62, -.28); add(g, B(.3, .1, .5), dk, 0, .8, -.28);
+  const st2 = add(g, B(.12, .7, .14), pm, 0, .8, .52); st2.rotation.x = -.25; add(g, C(.025, .025, .6, 6), dk, 0, 1.14, .62).rotation.z = PI / 2;
+  const hl = add(g, Sp(.08, 8, 6), 0xfff7cc, 0, 1.0, .7); hl.material.emissive = new THREE.Color(0xfff2b0);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true }); return g;
+}
 const PLINES = { bj: '👋 Bonjour', bs: '🌙 Bonsoir', cv: '🙂 Ça va', cr: '🥞 Crêpes', cf: '☕ Un petit café', at: '😱 Attention', thx: '😊 Merci' };
 export function wParis(lk) {
   const P = parisCity();
@@ -560,6 +617,7 @@ export function wParis(lk) {
   party.position.y = pc.y;
   ring('party', px + Math.sin(pry) * 6, pz + Math.cos(pry) * 6, '🎉 מסיבה בפארק', 0xff2fa0);
   { const L = Math.hypot(tx, tz), ux = -tx / L, uz = -tz / L; let ex = tx, ez = tz; for (let d = 18; d < 90; d += 1.5) { const x = tx + ux * d, z = tz + uz * d; if (walkable(x, z) && groundY(x, z) > .1) { ex = x; ez = z; break } } ring('eiffel', ex, ez, '📸 סלפי מול האייפל', 0x4fc3f7, { tower: [tx, tz], out: [ex, ez] }) }
+  const AT = placeAttractions(w, st, ring, groundY, walkable);
   // passers-by on the pavements of every street
   const walkers = []; const EL = EDGES.map((e, i) => i).filter(i => EDGES[i].len > 30);
   const placeW = (p) => { const u = p.userData, e = EDGES[u.e], A = NODES[e.a]; const off = e.hw + 2.3, x = A.x + e.dx * u.s + (-e.dz) * off * u.sd, z = A.z + e.dz * u.s + e.dx * off * u.sd; p.position.set(x, groundY(x, z), z); p.rotation.y = Math.atan2(e.dx * u.dir, e.dz * u.dir) };
@@ -576,13 +634,14 @@ export function wParis(lk) {
   // people sitting at the café tables
   for (const k of ['bistro', 'cafe']) { const s = st[k]; if (!s || !s.seat) continue; const nx = s.n[0], nz = s.n[1], tx2 = -nz, tz2 = nx; for (let j = 1; j < 3; j++) for (const sd of [-1, 1]) { if (Math.random() < .2) continue; const cx = s.tab[0] + tx2 * 2.2 * j, cz = s.tab[2] + tz2 * 2.2 * j; const p = (j + sd) % 2 ? person({ kind: 'woman', tint: [0xf48fb1, 0x80cbc4, 0xffcc80, 0xb39ddb][(j * 2 + sd + 4) % 4], skin: SKIN[(j + 2) % 5], hair: HAIRC[(j + 1) % 4] }) : casual(j * 4 + (sd > 0 ? 3 : 1)); p.userData.sit = true; p.position.set(cx + tx2 * .62 * sd, groundY(cx, cz) + sitY(.47), cz + tz2 * .62 * sd); p.rotation.y = Math.atan2(-tx2 * sd, -tz2 * sd); w.s.add(p); play(p, (j + sd) % 2 ? 'sitTalk' : 'sitIdle', .2) } }
  me.position.set(st0.out[0], groundY(st0.out[0], st0.out[1]), st0.out[1]); me.rotation.y = Math.atan2(-me.position.x, -me.position.z); w.s.add(me);
-  w.o = w.o || {}; Object.assign(w.o, { me, st, walkers, cars, sun, mode: 'walk', groundY, walkable, start: st0.out, party: { dj, dancers, pls, center: pc, ry: pry }, eiffel: new THREE.Vector3(tx, 0, tz) });
+  w.o = w.o || {}; Object.assign(w.o, { me, st, walkers, cars, sun, mode: 'walk', groundY, walkable, start: st0.out, party: { dj, dancers, pls, center: pc, ry: pry }, eiffel: new THREE.Vector3(tx, 0, tz), attr: AT.out });
   // street voices in French
   const vox = makeVoices({ ctx: ac(), vol: 1 }, 'paris', { mute: false }); const seen = new Set(); const bubbles = [];
   const voxC = { mode: 'play', night: false, x: 0, z: 0, fx: 0, fz: 1, near() { const Wl = [], Tl = []; for (const p of walkers) if (p.position.distanceTo(me.position) < 18) Wl.push({ x: p.position.x, z: p.position.z }); for (const k of ['cafe', 'bistro', 'bakery']) { const s = st[k]; if (s && Math.hypot(s.x - me.position.x, s.z - me.position.z) < 20) Tl.push({ ty: k === 'bakery' ? 'crepe' : 'cafe', x: s.x, z: s.z }) } return { walkers: Wl, stalls: Tl } } };
   w.o.vox = vox; w.o.voxC = voxC;
   w.u = (dt, t) => {
-    const o = w.o; pls.forEach((l, i) => { l.intensity = 1 + Math.sin(t * 5 + i * 2) * .8 });
+    const o = w.o; pls.forEach((l, i) => { l.intensity = 1 + Math.sin(t * 5 + i * 2) * .8 }); AT.anim.forEach(f => f(t));
+    for (const k in st) { const s = st[k]; if (s.lb) { const d = Math.hypot(s.x - me.position.x, s.z - me.position.z); s.lb.visible = d < (k.startsWith('a:') ? 30 : 70) } }
     walkers.forEach(p => { const u = p.userData; if (u.talk2 || u.hold) return; const e = EDGES[u.e]; u.s += u.dir * u.sp * dt; if (u.s < NODES[e.a].rad + 3 || u.s > e.len - NODES[e.b].rad - 3) { u.dir *= -1; u.s = Math.max(NODES[e.a].rad + 3, Math.min(e.len - NODES[e.b].rad - 3, u.s)) } placeW(p) });
     cars.forEach(c => { const u = c.userData, e = EDGES[u.e]; u.s += u.dir * u.v * dt; const A = NODES[e.a], Bn = NODES[e.b]; if (u.s > e.len - Bn.rad * .3 || u.s < A.rad * .3) { const nd = u.dir > 0 ? e.b : e.a, N = NODES[nd]; const opts = N.edges.filter(i => i !== u.e && EDGES[i].hw >= 6); const ni = opts.length ? opts[(Math.random() * opts.length) | 0] : u.e; const ne = EDGES[ni]; if (ni === u.e) u.dir *= -1; else if (ne.a === nd) { u.e = ni; u.dir = 1; u.s = NODES[ne.a].rad * .3 + .01 } else { u.e = ni; u.dir = -1; u.s = ne.len - NODES[ne.b].rad * .3 - .01 } } placeC(c) });
     o.rc = (o.rc || 0) + dt; if (o.rc > .7) { o.rc = 0; recycle(false) }

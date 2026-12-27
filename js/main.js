@@ -141,6 +141,7 @@ function startDay() { setMood('calm');
   const d = DAYS[S.day]; if (d) narr(`בוקר טוב ${S.look.name}. יום ${d.n}, שבוע ${S.week}.`);
   S.today = { done: {}, mates: shuffle(Object.keys(MATE_TALK)).slice(0, 2), drill: DRILLS[(S.absDay + S.week) % DRILLS.length], hubEv: 0 }; S.snz = 0;
   S.time = 420; hud(); saveG();
+  if (S.hangover) { const hv = S.hangover; S.hangover = 0; S.energy = clamp(S.energy - (hv > 1 ? 25 : 15)); S.form = clamp(S.form - hv * 2); hud(); saveG(); setTimeout(() => { bigText('🥱 קמת עייף אחרי המועדון...', '#ffcc33'); pop(`⚡ אנרגיה -${hv > 1 ? 25 : 15}`, '#ff6b6b') }, 1200) }
   if (S.injury > 0 && d.t !== 'match') { return injuredDay() }
   if (d.t === 'match') return matchMorning();
   let mv = null; if (S.absDay > 0) { const r = Math.random(); mv = r < .18 ? 'noalarm' : r < .32 ? 'early' : r < .47 ? 'rain' : r < .58 ? 'ride' : null }
@@ -793,8 +794,9 @@ function parisUI() {
   const ab = mk('התקרב לטבעת זוהרת', 'gold'); ab.id = 'act'; ab.disabled = true; ab.onclick = () => { click(); if (o.near) parisStation(o.near) }; a.appendChild(ab);
   const tb = mk('💬 לדבר איתה', ''); tb.id = 'talkb'; tb.style.display = 'none'; tb.onclick = () => { click(); if (o.girl) (o.girl.userData.woman ? talkGirl : talkGuy)(o.girl) }; a.appendChild(tb);
   const fb = mk(o.friends.length ? `📞 להתקשר (${o.friends.length})` : '📞 להתקשר', ''); fb.onclick = () => { click(); callFriend() }; a.appendChild(fb);
-  const xb = mk('🚕 מונית', ''); xb.onclick = () => { click(); taxi() }; a.appendChild(xb);
-  const nt = document.createElement('div'); nt.className = 'small'; nt.textContent = '🛍️ קניון · 🍷 ביסטרו · ☕ קפה · 🥖 מאפייה · 🎉 מסיבה בפארק · 📸 אייפל · 🚇 מטרו הביתה'; a.appendChild(nt);
+  if (o.veh) { const db = mk('🚶 לרדת מה' + (o.veh.kind === 'scooter' ? 'קטנוע' : 'רכב'), ''); db.onclick = () => { click(); dismount() }; a.appendChild(db); const sp = document.createElement('div'); sp.id = 'spd'; sp.className = 'small'; sp.style.cssText = 'font:900 22px Heebo;color:#ffd54f;text-align:center'; sp.textContent = '0 קמ״ש'; a.appendChild(sp) }
+  else { const vb = mk('🛵 לנהוג', ''); vb.onclick = () => { click(); vehicleMenu() }; a.appendChild(vb); const xb = mk('🚕 מונית', ''); xb.onclick = () => { click(); taxi() }; a.appendChild(xb) }
+  const nt = document.createElement('div'); nt.className = 'small'; nt.textContent = 'יש 26 אטרקציות בעיר – חפש את הסמלים 🎨🎠🏀🪩🃏 · 🛍️ קניון · 🍷 ביסטרו · 🎉 מסיבה · 📸 אייפל · 🚇 מטרו'; a.appendChild(nt);
 }
 /* a Paris taxi to any spot in the city – the streets are big */
 function taxi() {
@@ -805,6 +807,9 @@ function taxi() {
 }
 function parisTick(dt, t) {
   const o = W.o, me = o.me; if (o.mode !== 'walk') return;
+  if (o.chase) chaseTick(dt, t); if (o.mode !== 'walk') return;
+  if (o.veh) { driveTick(dt); o.clk = (o.clk || 0) + dt; let best = null, bd = 2.6; for (const k in o.st) { const s = o.st[k]; const d = Math.hypot(me.position.x - s.x, me.position.z - s.z); if (d < bd) { bd = d; best = k } } if (best !== o.near) { o.near = best; const ab = $('#act'); if (ab) { ab.disabled = !best; ab.innerHTML = best ? o.st[best].txt : 'התקרב לטבעת זוהרת' } } return }
+  o.evT = (o.evT ?? 30) - dt; if (o.evT <= 0 && !o.chase) { o.evT = 38 + Math.random() * 30; const r = Math.random(); r < .25 ? startDog() : r < .45 ? startFanChase() : dare() } if (o.mode !== 'walk') return;
   const v0 = readMove(), sp = 5.2 * (.6 + S.energy / 250), ca = (o.camYaw ?? PI) - PI, v = { m: v0.m, x: v0.x * Math.cos(ca) + v0.y * Math.sin(ca), y: -v0.x * Math.sin(ca) + v0.y * Math.cos(ca) };
   if (v.m > .1) { const nx = me.position.x + v.x * sp * dt * v.m, nz = me.position.z + v.y * sp * dt * v.m; if (o.walkable(nx, me.position.z)) me.position.x = nx; if (o.walkable(me.position.x, nz)) me.position.z = nz; turnTo(me, Math.atan2(v.x, v.y), dt, 10); v.m > .6 ? runA(me, .8 + v.m * .4) : walkA(me, 1.2) } else idle(me);
   me.position.y = o.groundY(me.position.x, me.position.z); o.friends.forEach(f => { if (!f.userData.sit) f.position.y = o.groundY(f.position.x, f.position.z) });
@@ -845,6 +850,8 @@ function streetFan() {
 }
 function flashFx() { const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:.9;transition:opacity .4s;pointer-events:none;z-index:9'; document.getElementById('scene').appendChild(d); requestAnimationFrame(() => d.style.opacity = 0); setTimeout(() => d.remove(), 500) }
 function parisStation(k) {
+  if (W.o.veh) dismount();
+  if (k.startsWith('a:')) return attraction(k.slice(2));
   const o = W.o, me = o.me, fr = o.friends; o.mode = 'busy'; input.x = input.y = 0; idle(me);
   const done = (mins) => { addTime(mins); parisUI() };
   const sitAt = (x, z, ry) => { me.userData.sit = true; me.position.set(x, WD.sitY(.47), z); me.rotation.y = ry; play(me, 'sitIdle', .2); fr.forEach((f, i) => { f.userData.sit = true; f.position.set(x + (i ? -1.1 : 1.1) * Math.cos(ry), WD.sitY(.47), z - (i ? -1.1 : 1.1) * Math.sin(ry)); f.rotation.y = ry + (i ? -1 : 1) * PI / 2 + PI; play(f, 'sitIdle', .2) }) };
@@ -943,7 +950,7 @@ function dateDinner(c) {
   const SB = o.st.bistro, gy = o.groundY(SB.seat.x, SB.seat.z); me.userData.sit = true; me.position.set(SB.seat.x, gy + WD.sitY(.47), SB.seat.z); me.rotation.y = SB.seat.ry; play(me, 'sitIdle', .2);
   her.userData.sit = true; her.position.set(SB.seat2.x, gy + WD.sitY(.47), SB.seat2.z); her.rotation.y = SB.seat2.ry; play(her, 'sitIdle', .2);
   const camB = o.camF; o.camF = (dt) => { W.c.position.lerp(new THREE.Vector3(...SB.cam), Math.min(1, dt * 3)); W.c.lookAt(SB.tab[0], SB.tab[1] + 1, SB.tab[2]) };
-  overlay(`<div class="cap">🍷 דייט ב-Le Petit Bistro עם ${c.n}</div>`); let chem = .8 + S.morale / 150;
+  overlay(`<div class="cap">🍷 דייט ב-Le Petit Bistro עם ${c.n}</div>`); let chem = .8 + S.morale / 150; if (S.flowers) { S.flowers--; saveG(); chem += .4; setTimeout(() => { pop('💐 נתת לה פרחים – היא מחייכת', '#ff9bd2'); onceAt(her, 'happyG', 0, 'sitIdle') }, 600) }
   const Q = [[`״אז... איך זה להיות שחקן כדורגל?״`, [['😊 ״זה חלום – אבל גם המון עבודה״', .4], ['😎 ״אני הכי טוב בליגה, ברור״', -.2], ['❓ ״עזבי כדורגל – ספרי לי עלייך״', .5]]],
     [`״מה אתה הכי אוהב לעשות כשאין אימון?״`, [['🎮 ״משחקים עם החבר׳ה״', .1], ['🗼 ״לטייל בעיר, כמו היום״', .4], ['😴 ״לישון 14 שעות״', .2]]],
     [`״היית חוזר לפריז?״`, [['💕 ״אם את פה – בטח״', .5], ['🤷 ״תלוי בחוזה...״', -.1], ['🥐 ״בשביל הקרואסונים? תמיד״', .3]]]];
@@ -978,6 +985,143 @@ function atHers(c) {
   eatScene(me, '☕', 2, '☕ קפה – לגימה', () => { talk(her, 2.5); say(`״אז מתי המשחק הבא שלך? אני רוצה לבוא לראות!״ – ${c.n}`, her);
     btns([{ t: '🎟️ ״אשאיר לך כרטיס VIP!״', c: 'go', f: () => { mod('fans', 2); mod('morale', 4); fin() } }, { t: '🤗 לחבק אותה', f: () => { [me, her].forEach(p => { p.userData.sit = false; p.position.y = 0 }); me.position.set(-1.2, 0, -1.4); her.position.set(-.5, 0, -1.4); hug(me, her, () => { mod('morale', 4); fin() }) } }], '') });
   const fin = () => { overlay(`<div class="cap">🚇 חוזר הביתה מאוחר...</div>`); cont('הביתה לישון 😴', () => night(26)) };
+}
+/* ================= Paris open world: vehicles, attractions, chases, dares ================= */
+function owBack(mins, msg) { const o = W.o; cont(msg || 'המשך לטייל ←', () => { o.camF = o.camW || o.camF; o.camW = null; me0().visible = true; addTime(mins || 15); parisUI() }) }
+const me0 = () => W.o.me;
+function owFocus(s, d = 4.2, h = 1.9) { const o = W.o; o.camW = o.camW || o.camF; const sx = s.x, sz = s.z, nx = s.n[0], nz = s.n[1]; o.camF = dt => { W.c.position.lerp(new THREE.Vector3(sx + nx * d - nz * 1.2, o.groundY(sx, sz) + h, sz + nz * d + nx * 1.2), Math.min(1, dt * 3)); W.c.lookAt(sx - nx * 1.2, o.groundY(sx, sz) + 1.2, sz - nz * 1.2) } }
+function owPay(n) { if (S.money < n) { pop(`אין מספיק כסף (₪${n}) 💸`, '#ff6b6b'); parisUI(); return false } mod('money', -n); return true }
+function owCrowd(s, n, clip) { const o = W.o; const ps = o.walkers.filter(p => !p.userData.talk2).sort((a, b) => a.position.distanceTo(o.me.position) - b.position.distanceTo(o.me.position)).slice(0, n); ps.forEach((p, i) => { p.userData.hold = 1; const a = (i / n - .5) * 2.2; const x = o.me.position.x + s.n[0] * 2.6 + Math.cos(a) * 1.5 * s.n[1], z = o.me.position.z + s.n[1] * 2.6 - Math.sin(a) * 1.5 * s.n[0]; p.position.set(x + (Math.random() - .5), o.groundY(x, z), z + (Math.random() - .5)); p.rotation.y = Math.atan2(o.me.position.x - p.position.x, o.me.position.z - p.position.z); play(p, clip || 'idle', .2) }); return () => ps.forEach(p => { p.userData.hold = 0; walkA(p) }) }
+function attraction(k) {
+  const o = W.o, me = o.me, s = o.st['a:' + k]; o.mode = 'busy'; input.x = input.y = 0; idle(me);
+  me.rotation.y = Math.atan2(-s.n[0], -s.n[1]); owFocus(s);
+  const name = s.txt;
+  overlay(`<div class="cap">${name}</div>`);
+  const A = {
+    paint: () => { if (!owPay(120)) return; me.rotation.y += PI; say('״Monsieur, ne bougez pas! אל תזוז...״ – הצייר'); holdGame('תחזיק פוזה בלי לזוז!', 3500).then(ok => { const sp = WD.emojiSprite('🖼️', 1.2); sp.position.set(s.x - s.n[0] * 1.2, o.groundY(s.x, s.z) + 1.6, s.z - s.n[1] * 1.2); W.s.add(sp); mod('morale', ok ? 4 : 2); pop(ok ? '🖼️ פורטרט מושלם!' : '🖼️ יצא קצת מטושטש 😅', '#fff'); owBack(40) }) },
+    busker: () => { say('🎻 ״Une petite danse?״ – הנגן מזמין אותך לרקוד'); const rel = owCrowd(s, 5, 'idle'); const mv = ['dance', 'rumba', 'dance2', 'breakdance']; beatGame('רקוד בקצב של הכינור!', 6, h => play(me, mv[h % 4], .2)).then(h => { play(me, 'idle', .3); rel(); mod('fans', h >= 4 ? 3 : 1); mod('morale', 2); mod('money', -10); pop(h >= 4 ? '👏 כל הרחוב מוחא כפיים!' : 'נחמד 🎶', '#fff'); owBack(20) }) },
+    crepe: () => { if (!owPay(25)) return; say('״Une crêpe au Nutella? Voilà!״'); eatScene(me, '🥞', 3, '🥞 קרפ נוטלה – הקש לכל ביס', () => { mod('energy', 6); mod('morale', 2); owBack(15) }) },
+    flowers: () => { if (!owPay(40)) return; S.flowers = (S.flowers || 0) + 1; saveG(); const sp = WD.emojiSprite('💐', .5); me.add(sp); sp.position.set(.2, 1.2, .35); setTimeout(() => me.remove(sp), 3000); pop('💐 זר פרחים – יעזור בדייט הבא!', '#ff9bd2'); owBack(10) },
+    kidsball: () => { say('🧒 ״Hé! תשחק איתנו?! תבעט לשער!״'); const kids = []; for (let i = 0; i < 3; i++) { const c = casual(i * 3 + 2); c.scale.setScalar(.72); const x = s.x - s.n[0] * .4 + (i - 1) * 1.2 * s.n[1], z = s.z - s.n[1] * .4 - (i - 1) * 1.2 * s.n[0]; c.position.set(x, o.groundY(x, z), z); c.rotation.y = Math.atan2(me.position.x - x, me.position.z - z); W.s.add(c); kids.push(c) } tapGame('⚽ בעט! הקש מהר', 12, 6).then(ok => { onceAt(me, 'kick', 0, 'idle'); kids.forEach(c => onceAt(c, ok ? 'jump' : 'sigh', 0, 'idle')); mod('fans', 2); mod('morale', 3); pop(ok ? '⚽ גוווול! הילדים בהלם' : 'הילדים ניצחו אותך 😂', '#fff'); setTimeout(() => { kids.forEach(c => W.s.remove(c)) }, 2500); owBack(25) }) },
+    hoop: () => { let sc = 0; beatGame('🏀 זרוק לסל – לחץ כשהעיגול ירוק', 5, () => { sc++; onceAt(me, 'jump', 0, 'idle'); pop('🏀 סל!', '#ffb347') }).then(h => { mod('morale', h >= 3 ? 3 : 1); mod('fitness', 1); pop(`${h}/5 קליעות`, '#fff'); owBack(20) }) },
+    carousel: () => { if (!owPay(15)) return; const c = s.g.children.find(x => x.isGroup); const cx = s.g.position.x, cz = s.g.position.z; me.userData.sit = true; play(me, 'sitIdle', .2); const t0 = performance.now(); o.camF = dt => { W.c.position.lerp(new THREE.Vector3(cx + s.n[0] * 7, o.groundY(cx, cz) + 3.2, cz + s.n[1] * 7), Math.min(1, dt * 2)); W.c.lookAt(cx, 1.6, cz) }; const spin = () => { const t = (performance.now() - t0) / 1000; const a = t * .9; me.position.set(cx + Math.cos(a) * 1.6, o.groundY(cx, cz) + .5 + Math.sin(t * 3) * .15, cz + Math.sin(a) * 1.6); me.rotation.y = -a; if (t < 6) requestAnimationFrame(spin); else { me.userData.sit = false; me.position.set(s.out[0], o.groundY(s.out[0], s.out[1]), s.out[1]); idle(me); mod('morale', 3); pop('🎠 וויייי!', '#ffd54f'); owBack(15) } }; spin() },
+    books: () => { if (!owPay(30)) return; const b = rnd(['ספר על היסטוריה של פריז', 'ביוגרפיה של זידאן', 'ספר טקטיקה של כדורגל', 'קומיקס צרפתי ישן']); pop(`📚 קנית: ${b}`, '#fff'); mod('morale', 2); if (/טקטיקה/.test(b)) mod('form', 2); owBack(15) },
+    cruise: () => { if (!owPay(80)) return; overlay('<div class="cap">🚤 שייט על הסן – גשרים, נוף והאייפל מהמים</div>'); const t0 = performance.now(); o.camF = dt => { const t = (performance.now() - t0) / 1000; W.c.position.set(s.x + Math.cos(t * .15) * 60, 12, s.z + Math.sin(t * .15) * 60); W.c.lookAt(o.eiffel.x, 20, o.eiffel.z) }; setMood('calm'); say('״Bienvenue à bord! מימין – מגדל אייפל...״ – המדריך'); setTimeout(() => { mod('morale', 5); mod('energy', 3); pop('🚤 שעה של שקט על המים', '#fff'); owBack(60) }, 5000) },
+    mime: () => { const m = casual(9); m.position.set(s.x - s.n[0] * 1.2, o.groundY(s.x, s.z), s.z - s.n[1] * 1.2); m.rotation.y = Math.atan2(s.n[0], s.n[1]); W.s.add(m); let i = 0; const seq = ['think', 'shift', 'dismiss', 'happyG']; const go2 = () => { onceAt(m, seq[i % 4], 0, 'idle'); if (++i < 5) setTimeout(go2, 1200) }; go2(); say('🎭 הפנטומימאי "נלכד בקופסה בלתי נראית"...'); setTimeout(() => btns([{ t: '💶 לתת טיפ ₪10', c: 'go', f: () => { mod('money', -10); mod('morale', 2); onceAt(m, 'happyG', 0, 'idle'); pop('🎭 הוא משתחווה לך', '#fff'); setTimeout(() => W.s.remove(m), 2000); owBack(15) } }, { t: '🙃 לחקות אותו', f: () => { onceAt(me, 'think', 0, 'idle'); mod('fans', 2); pop('😂 הקהל צוחק – אתה כוכב!', '#fff'); setTimeout(() => W.s.remove(m), 2000); owBack(15) } }], ''), 5200) },
+    shoot: () => { if (!owPay(20)) return; tapGame('🎯 קלע במטרות! הקש מהר', 14, 6).then(ok => { if (ok) { const sp = WD.emojiSprite('🧸', .7); me.add(sp); sp.position.set(.3, 1.1, .3); setTimeout(() => me.remove(sp), 4000); pop('🧸 זכית בדובי ענק!', '#ffd54f'); mod('morale', 3) } else pop('כמעט! 😅', '#fff'); owBack(15) }) },
+    booth: () => { if (!owPay(10)) return; let n = 0; const poses = ['cocky', 'happyG', 'jump', 'think']; const fl = () => { onceAt(me, poses[n], 0, 'idle'); setTimeout(() => { shutter(); flashFx() }, 500); if (++n < 4) setTimeout(fl, 1100); else setTimeout(() => { mod('fans', 1); mod('morale', 2); pop('📸 4 תמונות – אחת עלתה לסטורי', '#fff'); owBack(10) }, 900) }; fl() },
+    barber: () => { const H = [['שחור', HAIRC[0]], ['חום', HAIRC[1]], ['בלונדיני', HAIRC[2]], ['ג׳ינג׳י', HAIRC[3]]]; btns([...H.map(([n2, c]) => ({ t: `💇 ${n2} · ₪90`, f: () => { if (!owPay(90)) return; S.look.hair = c; saveG(); const nm = person(lkOut()); nm.position.copy(me.position); nm.rotation.y = me.rotation.y; W.s.remove(me); W.s.add(nm); o.me = nm; onceAt(nm, 'cocky', 0, 'idle'); mod('morale', 3); pop('💈 לוק חדש!', '#fff'); owBack(30) } })), { t: '↩ לא עכשיו', c: 'go', f: () => owBack(2) }], 'איזה צבע שיער?') },
+    yoga: () => { me.userData.sit = true; play(me, 'sitIdle', .2); holdGame('🧘 נשימה עמוקה... החזק', 3000).then(() => holdGame('🧘 ועוד פעם...', 3000)).then(() => { me.userData.sit = false; idle(me); mod('energy', 8); mod('fitness', 1); mod('morale', 2); owBack(30) }) },
+    icecream: () => { if (!owPay(20)) return; eatScene(me, '🍦', 3, '🍦 גלידה – הקש לכל ליקוק', () => { mod('morale', 3); owBack(10) }) },
+    skate: () => { const mv = ['jump', 'cartwheel', 'breakdance', 'jump', 'kipup', 'cartwheel']; const rel = owCrowd(s, 4, 'idle'); beatGame('🛹 טריקים! לחץ בקצב', 6, h => play(me, mv[h % mv.length], .2)).then(h => { play(me, 'idle', .3); rel(); mod('fans', h >= 4 ? 3 : 1); if (h < 2) { mod('fitness', -1); pop('🤕 נפלת מהסקייט...', '#ffcc33') } else pop('🛹 טריק מטורף!', '#fff'); owBack(20) }) },
+    lotto: () => { if (!owPay(20)) return; slideGame('🎟️ גרד את הכרטיס', 'גרד ←').then(() => { const r = Math.random(); const w2 = r < .01 ? 5000 : r < .1 ? 200 : r < .4 ? 50 : 0; if (w2) { mod('money', w2); win(); pop(`🎉 זכית ב-₪${w2}!`, '#7cff7c') } else pop('😕 לא זכית הפעם', '#fff'); owBack(5) }) },
+    arcade: () => { if (!owPay(15)) return; tapGame('🕹️ PAC-RUN – הקש כמה שיותר!', 18, 7).then(ok => { mod('morale', ok ? 4 : 2); pop(ok ? '🏆 שיא חדש במכונה!' : 'Game Over 👾', '#fff'); owBack(20) }) },
+    souvenir: () => btns([{ t: '🗼 מחזיק מפתחות אייפל · ₪25', f: () => { if (!owPay(25)) return; mod('morale', 1); pop('🗼 מזכרת מפריז', '#fff'); owBack(10) } }, { t: '🧢 כומתה צרפתית · ₪60', f: () => { if (!owPay(60)) return; S.outfit = Object.assign({ shirt: 0xf2f2f2, pants: 0x3a5a8a }, S.outfit || {}, { cap: 0x1b1b1b }); saveG(); const nm = person(lkOut()); nm.position.copy(me.position); nm.rotation.y = me.rotation.y; W.s.remove(me); W.s.add(nm); o.me = nm; onceAt(nm, 'cocky', 0, 'idle'); pop('🧢 Très chic!', '#fff'); owBack(10) } }, { t: '↩ רק להסתכל', c: 'go', f: () => owBack(5) }], 'מה קונים?'),
+    spa: () => { if (!owPay(150)) return; overlay('<div class="cap">💆 עיסוי שוודי – 50 דקות של שקט...</div>'); me.userData.sit = true; play(me, 'sitIdle', .2); setMood('calm'); setTimeout(() => { me.userData.sit = false; idle(me); mod('energy', 15); mod('fitness', 1); mod('morale', 3); owBack(50) }, 3500) },
+    cards: () => cardGame(s),
+    club: () => parisClub(),
+    wish: () => choice([{ t: '🏆 לזכות באליפות' }, { t: '💕 למצוא אהבה' }, { t: '💪 לא להיפצע' }], '🪙 זורקים מטבע למזרקה... מה המשאלה?', ch => { onceAt(me, 'jump', 0, 'idle'); tone(1500, .1, 'sine', .05); setTimeout(() => tone(900, .2, 'sine', .04), 200); mod('money', -1); mod('morale', 2); if (/אליפות/.test(ch.t)) mod('form', 1); if (/להיפצע/.test(ch.t)) mod('fitness', 1); pop('✨ המשאלה נשלחה', '#fff'); owBack(5) }),
+    fanmeet: () => { const rel = owCrowd(s, 5, 'phone'); say('✍️ תור של אוהדים מחכה לחתימה!'); autograph(ok => { rel(); mod('fans', ok ? 4 : 2); mod('energy', -3); pop('📣 האוהדים מאושרים', '#fff'); owBack(25) }, 'shirt') },
+    gym: () => tapGame('🏋️ מתח! הקש מהר', 16, 7).then(ok => { onceAt(me, 'jump', 0, 'idle'); mod('fitness', ok ? 2 : 1); mod('energy', -6); pop(ok ? '💪 12 מתחים!' : '💪 6 מתחים', '#fff'); owBack(20) }),
+    chess: () => { let sc = 0, r = 0; const round = () => { if (r++ >= 3) { mod('morale', sc >= 2 ? 3 : 1); mod('form', sc >= 2 ? 1 : 0); pop(sc >= 2 ? '♟️ מט! ניצחת את הזקן' : '♟️ הזקן ניצח... הוא אלוף השכונה', '#fff'); return owBack(30) } choice([{ t: '♞ פרש קדימה' }, { t: '♝ רץ באלכסון' }, { t: '♛ מלכה להתקפה' }], `♟️ מהלך ${r}/3`, () => { const okk = Math.random() < .55; if (okk) sc++; pop(okk ? '✔ מהלך חזק' : '✘ הוא ציפה לזה', okk ? '#7cff7c' : '#ffcc33'); onceAt(me, okk ? 'cocky' : 'think', 0, 'idle'); setTimeout(round, 900) }) }; round() }
+  };
+  (A[k] || (() => owBack(5)))();
+}
+function cardGame(s) {
+  const o = W.o, me = o.me; const fr = o.friends.map(f => f.userData.name2); const who = fr.length ? fr.join(' ו') : 'שני פריזאים מהבית קפה';
+  overlay(`<div class="cap">🃏 משחק קלפים עם ${who}</div>`); me.userData.sit = true; play(me, 'sitIdle', .2);
+  btns([{ t: '💶 לשחק על ₪50', c: 'gold', f: () => playCards(50) }, { t: '🙂 סתם בשביל הכיף', f: () => playCards(0) }], 'גבוה או נמוך? נחש אם הקלף הבא גבוה יותר');
+  function playCards(bet) { const V = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'], SU = ['♠', '♥', '♦', '♣']; let cur = Math.random() * 13 | 0, r = 0, sc = 0;
+    const show = () => { overlay(`<div class="cap">🃏 ${who} · סיבוב ${r + 1}/5 · ניקוד ${sc}</div><div style="position:absolute;top:30%;left:50%;transform:translateX(-50%);background:#fff;color:${'♥♦'.includes(SU[cur % 4]) ? '#c62828' : '#111'};font:900 64px Georgia;padding:18px 26px;border-radius:14px;box-shadow:0 8px 24px #0008">${V[cur]}${SU[cur % 4]}</div>`);
+      btns([{ t: '⬆️ גבוה יותר', f: () => guess(1) }, { t: '⬇️ נמוך יותר', f: () => guess(-1) }], 'הקלף הבא יהיה...') };
+    const guess = d => { let nx; do nx = Math.random() * 13 | 0; while (nx === cur); const ok = (nx - cur) * d > 0; if (ok) sc++; cur = nx; tone(ok ? 880 : 300, .12); pop(ok ? '✔ צדקת!' : '✘ טעית', ok ? '#7cff7c' : '#ff6b6b'); if (fr.length) o.friends.forEach(f => talk(f, 1.2)); if (++r < 5) setTimeout(show, 700); else setTimeout(end, 700) };
+    const end = () => { me.userData.sit = false; idle(me); const won = sc >= 3; if (bet) mod('money', won ? bet : -bet); mod('morale', won ? 3 : 1); if (fr.length) mod('team', 2); pop(won ? `🏆 ניצחת ${sc}/5!` : `😅 ${sc}/5 – הם ניצחו`, '#fff'); owBack(40) };
+    show() }
+}
+function parisClub() {
+  const o = W.o; const keep = keepOf(o);
+  const go = () => { WD.wSet('club', lkOut()); setMood('party'); const c = W.o; overlay('<div class="cap">🪩 Le Club · 23:30 · הבאס רועד</div>'); S.time = Math.max(S.time, 23 * 60 + 30); hud();
+    const mv = ['dance', 'rumba', 'dance2', 'breakdance', 'cartwheel', 'dance'];
+    beatGame('רקוד בקצב! לחץ כשהעיגול ירוק', 10, h => play(c.me, mv[h % mv.length], .2)).then(h => { play(c.me, 'idle', .3); mod('morale', 4 + (h >> 1)); mod('fans', h >= 7 ? 3 : 1); mod('energy', -18);
+      overlay('<div class="cap">🕓 02:30 לפנות בוקר...</div>'); say('עוד שיר אחד... ועוד אחד... 🥱');
+      btns([{ t: '🍹 עוד סיבוב! (03:30)', f: () => { mod('energy', -8); mod('morale', 2); S.hangover = 2; saveG(); cont('🚕 מונית הביתה', () => night(4)) } }, { t: '🚕 הביתה לישון', c: 'go', f: () => { S.hangover = 1; saveG(); night(10) } }], 'מאוחר מאוד... ומחר יש אימון');
+    }) };
+  if (S.time < 21 * 60) btns([{ t: '⏩ לחכות עד שייפתח (22:00)', c: 'go', f: () => { S.time = 22 * 60; hud(); go() } }, { t: '↩ אולי אחר כך', f: () => owBack(2) }], '🪩 המועדון נפתח רק ב-22:00'); else go();
+}
+/* vehicles */
+function vehicleMenu() {
+  const o = W.o; if (o.mode !== 'walk') return; o.mode = 'busy'; input.x = input.y = 0; idle(o.me);
+  const L = [];
+  if ((S.own && S.own.car) || (S.flags && S.flags.car)) L.push({ t: '🏎️ הרכב שלי', c: 'gold', f: () => mount('car', 0, true) });
+  L.push({ t: '🛵 קטנוע להשכרה · ₪25', f: () => mount('scooter', 25) }, { t: '🚗 רכב שכור · ₪120', f: () => mount('car', 120) }, { t: '↩ ביטול', c: 'go', f: parisUI });
+  btns(L, 'במה נוסעים? 🔑');
+}
+async function mount(kind, cost, own) {
+  const o = W.o, me = o.me; if (cost && !owPay(cost)) return;
+  let v;
+  if (kind === 'scooter') { v = WD.scooterModel(rnd([0x1e88e5, 0xe53935, 0xfdd835, 0x43a047, 0xffffff])); v.userData.max = 15; v.userData.acc = 9; v.userData.r = .6 }
+  else { const ms = await WD.parisCarsP(); const src = ms.length ? ms[(Math.random() * ms.length) | 0] : null; v = new THREE.Group(); if (src) { const c = src.clone(true); const bb = new THREE.Box3().setFromObject(src), sz = bb.getSize(new THREE.Vector3()); c.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); const inner = new THREE.Group(); inner.add(c); inner.scale.setScalar(4.2 / Math.max(sz.x, sz.z)); inner.rotation.y = sz.x > sz.z ? -PI / 2 : 0; const col = own ? 0xd62828 : rnd([0x1d4ed8, 0x2e7d32, 0x222222, 0xf5c400]); c.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color = new THREE.Color(col); m.castShadow = true } }); v.add(inner) } else v.add(WD.sportsCar(0xd62828)); v.userData.max = own ? 26 : 20; v.userData.acc = own ? 12 : 8; v.userData.r = 1.4 }
+  v.position.set(me.position.x, 0, me.position.z); v.rotation.y = me.rotation.y; W.s.add(v);
+  o.veh = { v, kind, speed: 0 }; o.friends.forEach(f => f.visible = false);
+  if (kind === 'scooter') { me.userData.sit = true; play(me, 'sitIdle', .2) } else me.visible = false;
+  tone(140, .4, 'sawtooth', .05); setTimeout(() => tone(200, .3, 'sawtooth', .04), 250);
+  pop(kind === 'scooter' ? '🛵 Vroom! ג׳ויסטיק למעלה = גז' : '🚗 Vroom! ג׳ויסטיק למעלה = גז', '#fff'); parisUI();
+}
+function dismount() {
+  const o = W.o, me = o.me, V = o.veh; if (!V) return; const v = V.v; const sx = Math.cos(v.rotation.y), sz = -Math.sin(v.rotation.y);
+  let x = v.position.x + sx * 1.6, z = v.position.z + sz * 1.6; if (!o.walkable(x, z)) { x = v.position.x - sx * 1.6; z = v.position.z - sz * 1.6 }
+  W.s.remove(v); o.veh = null; me.visible = true; me.userData.sit = false; me.position.set(x, o.groundY(x, z), z); idle(me);
+  o.friends.forEach((f, i) => { f.visible = true; f.position.set(x + (i ? -1 : 1), me.position.y, z + 1) }); parisUI();
+}
+function driveTick(dt) {
+  const o = W.o, me = o.me, V = o.veh, v = V.v, u = v.userData; const v0 = readMove();
+  const thr = -v0.y, steer = v0.x;
+  if (thr > .15) V.speed += u.acc * thr * dt; else if (thr < -.15) V.speed -= (V.speed > 0 ? 18 : 6) * -thr * dt; else V.speed *= Math.pow(.55, dt);
+  V.speed = Math.max(-5, Math.min(u.max, V.speed));
+  const tr = steer * dt * (V.kind === 'scooter' ? 2.4 : 1.8) * Math.min(1, Math.abs(V.speed) / 4) * Math.sign(V.speed || 1); v.rotation.y -= tr;
+  const fx = Math.sin(v.rotation.y), fz = Math.cos(v.rotation.y); const p = { x: v.position.x + fx * V.speed * dt, z: v.position.z + fz * V.speed * dt }; const hit = WD.parisCollide(p, u.r);
+  if (hit && Math.abs(V.speed) > 6) { tone(90, .25, 'square', .1); pop('💥 בום!', '#ffcc33'); V.speed *= -.25 } else if (hit) V.speed *= .5;
+  v.position.set(p.x, 0, p.z);
+  if (V.kind === 'scooter') { v.rotation.z = -steer * .25 * Math.min(1, Math.abs(V.speed) / 6); me.position.set(p.x - fx * .1, .45, p.z - fz * .1); me.rotation.y = v.rotation.y } else { me.position.set(p.x, 0, p.z); me.rotation.y = v.rotation.y }
+  o.walkers.forEach(w2 => { const d = Math.hypot(w2.position.x - p.x, w2.position.z - p.z); if (d < 1.6 && Math.abs(V.speed) > 4 && !w2.userData.jmp) { w2.userData.jmp = 1; onceAt(w2, 'jump', 0, 'walk'); w2.position.x += (w2.position.x - p.x) * .8; w2.position.z += (w2.position.z - p.z) * .8; try { o.vox.shout('near', w2.position.x, w2.position.z, o.voxC) } catch (e) { } pop('😱 Attention! כמעט דרסת', '#ffcc33'); mod('fans', -1); setTimeout(() => w2.userData.jmp = 0, 3000) } });
+  const sp = $('#spd'); if (sp) sp.textContent = Math.round(Math.abs(V.speed) * 3.6) + ' קמ״ש';
+}
+/* chases: a dog, a pack of fans – short, then they give up */
+function startDog() {
+  const o = W.o, me = o.me; const d = WD.dogModel(); let a = Math.random() * PI * 2, k = 0; while (k++ < 24 && !o.walkable(me.position.x + Math.cos(a) * 13, me.position.z + Math.sin(a) * 13)) a += .27; d.position.set(me.position.x + Math.cos(a) * 13, 0, me.position.z + Math.sin(a) * 13); W.s.add(d);
+  o.chase = { kind: 'dog', who: [d], t: 14 }; pop('🐕 כלב רודף אחריך! תברח או תעצור ללטף', '#ffcc33'); tone(500, .1, 'square', .06); setTimeout(() => tone(420, .12, 'square', .06), 150);
+}
+function startFanChase() {
+  const o = W.o, me = o.me; const ps = o.walkers.filter(p => !p.userData.talk2 && p.position.distanceTo(me.position) > 6 && p.position.distanceTo(me.position) < 30).slice(0, 5); if (ps.length < 2) return;
+  ps.forEach(p => { p.userData.hold = 1; runA(p, 1.2) }); o.chase = { kind: 'fans', who: ps, t: 12 }; pop('📣 ״זה הוא!!״ – אוהדים רצים אחריך!', '#ffcc33'); roar(1.2, .12);
+}
+function chaseTick(dt, t) {
+  const o = W.o, me = o.me, C = o.chase; C.t -= dt; const sp = C.kind === 'dog' ? 6.3 : 5.6;
+  let caught = false;
+  C.who.forEach(p => { const dx = me.position.x - p.position.x, dz = me.position.z - p.position.z, d = Math.hypot(dx, dz); if (d > 1.1) { const k = Math.min(d - 1, sp * dt) / d; const nx = p.position.x + dx * k, nz = p.position.z + dz * k; if (o.walkable(nx, nz) || C.kind === 'dog') { p.position.x = nx; p.position.z = nz } p.position.y = o.groundY(p.position.x, p.position.z); p.rotation.y = Math.atan2(dx, dz); if (p.userData.run) p.userData.run(t, 1) } else caught = true });
+  if (C.kind === 'dog' && Math.random() < dt * 1.5) tone(520 + Math.random() * 80, .08, 'square', .05);
+  if (caught) { o.chase = null; o.mode = 'busy'; input.x = input.y = 0; idle(me);
+    if (C.kind === 'dog') { const d = C.who[0]; btns([{ t: '🐶 ללטף אותו', c: 'go', f: () => { onceAt(me, 'happyG', 0, 'idle'); mod('morale', 3); pop('🐶 הוא מכשכש בזנב!', '#fff'); setTimeout(() => { W.s.remove(d); parisUI() }, 1200) } }, { t: '🦴 לזרוק לו מקל', f: () => { onceAt(me, 'kick', 0, 'idle'); const a = me.rotation.y; const t0 = performance.now(); const run2 = () => { const k = (performance.now() - t0) / 1000; d.position.x += Math.sin(a) * .2; d.position.z += Math.cos(a) * .2; d.rotation.y = a; d.userData.run(k, 1); if (k < 2) requestAnimationFrame(run2); else W.s.remove(d) }; run2(); mod('morale', 2); parisUI() } }], '🐕 הכלב תפס אותך! הוא קופץ עליך') }
+    else { C.who.forEach(p => { idle(p); p.rotation.y = Math.atan2(me.position.x - p.position.x, me.position.z - p.position.z); play(p, 'phone', .2) }); const rel = () => C.who.forEach(p => { p.userData.hold = 0; walkA(p) });
+      btns([{ t: '🤳 סלפי עם כולם', c: 'go', f: () => { onceAt(me, 'cocky', 0, 'idle'); let n = 0; const fl = () => { shutter(); flashFx(); if (++n < 3) setTimeout(fl, 350); else { mod('fans', 3); rel(); parisUI() } }; setTimeout(fl, 400) } }, { t: '✍️ לחתום להם', f: () => autograph(ok => { mod('fans', ok ? 3 : 1); rel(); parisUI() }, 'shirt') }], '📣 האוהדים תפסו אותך!') }
+    return }
+  if (C.t <= 0) { o.chase = null; if (C.kind === 'dog') { const d = C.who[0]; pop('🐕 הכלב איבד עניין', '#fff'); setTimeout(() => W.s.remove(d), 100) } else { C.who.forEach(p => { p.userData.hold = 0; walkA(p) }); pop('🏃 ברחת מהאוהדים!', '#fff'); mod('fitness', 1) } }
+}
+/* dares and dilemmas that pop up in the street – say yes and you really do it */
+const DARES = [
+  { q: '😈 חבורה צעקה: ״אין לך אומץ לקפוץ למזרקה!״', y: '💦 לקפוץ!', n: '😎 לא בא לי', act: o => { const me = o.me; onceAt(me, 'jump', 0, 'idle'); for (let i = 0; i < 18; i++) { const sp = WD.emojiSprite('💧', .3); sp.position.set(me.position.x + (Math.random() - .5) * 2, me.position.y + .5 + Math.random(), me.position.z + (Math.random() - .5) * 2); W.s.add(sp); setTimeout(() => W.s.remove(sp), 900 + Math.random() * 500) } tone(200, .4, 'sine', .08); return new Promise(r => setTimeout(() => { mod('fans', 3); mod('coach', -1); mod('morale', 2); pop('💦 רטוב לגמרי – הסרטון ויראלי!', '#fff'); r() }, 1300)) } },
+  { q: '🏃 נער מאתגר אותך למירוץ עד סוף הרחוב', y: '🏁 יאללה מירוץ', n: '🙅 אני חוסך כוח', act: o => tapGame('🏃 רוץ! הקש מהר מהר', 18, 5).then(ok => { const me = o.me; runA(me, 1.3); const t0 = performance.now(), a = me.rotation.y; const go = () => { const k = (performance.now() - t0) / 1000; const nx = me.position.x + Math.sin(a) * .15, nz = me.position.z + Math.cos(a) * .15; if (o.walkable(nx, nz)) { me.position.x = nx; me.position.z = nz } if (k < 1.4) requestAnimationFrame(go); else { idle(me); onceAt(me, ok ? 'happyG' : 'sigh', 0, 'idle') } }; go(); mod('fitness', 1); mod('energy', -4); mod('fans', ok ? 2 : 0); pop(ok ? '🏆 ניצחת אותו בקלות!' : '😅 הנער ניצח!', '#fff') }) },
+  { q: '📸 פפראצי מציע ₪500 על תמונה בלעדית שלך', y: '💶 לקחת את הכסף', n: '🙅 בלי צלמים', act: o => { onceAt(o.me, 'cocky', 0, 'idle'); let n = 0; const fl = () => { shutter(); flashFx(); if (++n < 4) setTimeout(fl, 250) }; fl(); return new Promise(r => setTimeout(() => { mod('money', 500); mod('coach', -2); pop('💶 +₪500 – אבל המאמן לא אוהב כותרות', '#ffcc33'); r() }, 1400)) } },
+  { q: '🎤 נגן רחוב: ״תשיר איתי שיר אחד?״', y: '🎤 לשיר!', n: '🙈 אני מתבייש', act: o => beatGame('🎤 שיר בקצב! לחץ כשהעיגול ירוק', 6, h => play(o.me, h % 2 ? 'dance' : 'happyG', .2)).then(h => { play(o.me, 'idle', .3); mod('fans', h >= 4 ? 3 : 1); mod('morale', 2); pop(h >= 4 ? '🎶 קהל שלם שר איתך!' : '🎶 זייפת קצת 😂', '#fff') }) },
+  { q: '👵 גברת מבוגרת מבקשת עזרה עם השקיות עד הפינה', y: '🛍️ בטח, אני אעזור', n: '⏩ אני ממהר', act: o => { const me = o.me; const g = person({ kind: 'woman', tint: 0x8d6e63, skin: SKIN[0], hair: 0xdddddd }); g.position.set(me.position.x + 1, me.position.y, me.position.z); W.s.add(g); const sp = WD.emojiSprite('🛍️', .5); me.add(sp); sp.position.set(.35, .9, .2); walkA(me); walkA(g); const t0 = performance.now(), a = me.rotation.y; return new Promise(r => { const go = () => { const k = (performance.now() - t0) / 1000; [me, g].forEach(p => { const nx = p.position.x + Math.sin(a) * .04, nz = p.position.z + Math.cos(a) * .04; if (o.walkable(nx, nz)) { p.position.x = nx; p.position.z = nz } p.rotation.y = a }); if (k < 3) requestAnimationFrame(go); else { idle(me); idle(g); me.remove(sp); onceAt(g, 'happyG', 0, 'idle'); say('״Merci, mon chéri! אתה ילד טוב!״', g); mod('fans', 2); mod('morale', 3); setTimeout(() => { W.s.remove(g); r() }, 1800) } }; go() }) } },
+  { q: '🧃 מישהו מציע לך משקה אנרגיה זרחני ״מיוחד״ לפני האימון', y: '🥤 לשתות', n: '🚫 לא שותה דברים מוזרים', act: o => new Promise(r => eatScene(o.me, '🥤', 2, '🥤 לגימה...', () => { if (Math.random() < .35) { mod('fitness', -3); pop('🤢 כאב בטן נוראי...', '#ff6b6b') } else { mod('energy', 14); pop('⚡ וואו, יש לך כנפיים!', '#7cff7c') } r() })) },
+  { q: '⚽ ילדים: ״תעשה לנו 10 קפיצות עם הכדור!״', y: '⚽ קדימה', n: '🙂 אולי בפעם אחרת', act: o => tapGame('⚽ הקפצות! הקש בקצב', 10, 6).then(ok => { onceAt(o.me, ok ? 'cocky' : 'sigh', 0, 'idle'); mod('fans', ok ? 3 : 1); pop(ok ? '⚽ 10/10 – הילדים בטירוף!' : '⚽ הכדור ברח ל-6...', '#fff') }) },
+  { q: '🪩 חברים שולחים: ״מסיבה הלילה ב-Le Club! באים?״', y: '🪩 יאללה מסיבה', n: '😴 מחר אימון', cond: () => S.time >= 18 * 60, act: o => new Promise(() => parisClub()) },
+];
+function dare() {
+  const o = W.o; if (o.mode !== 'walk' || o.veh) return; const L = DARES.filter(d => !d.cond || d.cond()); const d = rnd(L);
+  o.mode = 'busy'; input.x = input.y = 0; idle(o.me); tone(880, .08); setTimeout(() => tone(1100, .08), 120);
+  btns([{ t: d.y, c: 'go', f: () => { const p = d.act(o); (p && p.then ? p : Promise.resolve()).then(() => setTimeout(() => cont('המשך ←', parisUI), 700)) } }, { t: d.n, f: () => { mod('morale', -1); parisUI() } }], d.q);
 }
 /* ================= the mall ================= */
 const lkOut = () => { const L = lk(); const O = S.outfit; return O ? Object.assign(L, { shirt: O.shirt, shorts: O.pants, socks: 0xf2f2f2, num: undefined, name: undefined, capHat: O.cap || undefined }) : L };
@@ -1694,7 +1838,7 @@ function transferTalk(pos, avg, again) { setMood('tense');
     const models = {}; for (let i = 0; i < 3; i++) models[files[i][0]] = await toGLB(txts[i]);
     const gltf = null; setModels(models, JSON.parse(txts[3]));
     hud();
-    window.__G = { taxi, setGfx, DBG, talkGuy, bend, idle, talkGirl, dateDinner, atMine, atHers, hub, mall, mallSpot, mallFans, gamesShop, clothesShop, sushiBar, concert, bakery, bakerySpot, paris, parisStation, callFriend, streetFan, buy, night, hubPop, scrollPhone, eatScene, transferTalk, playScene, adShoot, sprintRace, input, S, contract, gymSession, runToTraining, subScene, shop, phoneEvent, skipToMatch, nextSeg, creator, titleScreen, startDay, bedroom, kitchen, commute, hub, locker, kickoff, pressConf, fansScene, evening, matchMorning, seasonEnd, newCareer, attackMoment, defendMoment, matchWorld, runDrill, W, coachOffice };
+    window.__G = { attraction, dismount, startDog, startFanChase, dare, parisClub, vehicleMenu, taxi, setGfx, DBG, talkGuy, bend, idle, talkGirl, dateDinner, atMine, atHers, hub, mall, mallSpot, mallFans, gamesShop, clothesShop, sushiBar, concert, bakery, bakerySpot, paris, parisStation, callFriend, streetFan, buy, night, hubPop, scrollPhone, eatScene, transferTalk, playScene, adShoot, sprintRace, input, S, contract, gymSession, runToTraining, subScene, shop, phoneEvent, skipToMatch, nextSeg, creator, titleScreen, startDay, bedroom, kitchen, commute, hub, locker, kickoff, pressConf, fansScene, evening, matchMorning, seasonEnd, newCareer, attackMoment, defendMoment, matchWorld, runDrill, W, coachOffice };
     if (location.hash.startsWith('#t-')) return; titleScreen();
   } catch (e) { console.error(e); LD.textContent = 'שגיאה בטעינה – רענן את הדף (' + (e && e.message || e) + ')' }
 })();
