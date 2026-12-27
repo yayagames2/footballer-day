@@ -60,7 +60,7 @@ function tuneEnv() { const s = W.s; if (s.environment && !s.userData.ambCut) { l
 export const clock = { get t() { return T } };
 function frame(now) {
   const dt = Math.min(.05, (now - lt) / 1000); lt = now; T += dt;
-  for (const p of W.chars) { const u = p.userData; if (u.bent && u.bent.size) { u.bent.forEach((q, b) => b.quaternion.copy(q)); u.bent.clear() } u.mixer.update(dt); u.post && u.post(dt, T) } // undo last frame's hand-made bends first, so they never pile up when a clip doesn't rewrite a bone
+  for (const p of W.chars) { const u = p.userData; if (W.far2 && p.parent && p.position.distanceToSquared(W.c.position) > W.far2) continue; if (u.bent && u.bent.size) { u.bent.forEach((q, b) => b.quaternion.copy(q)); u.bent.clear() } u.mixer.update(dt); u.post && u.post(dt, T) } // undo last frame's hand-made bends first, so they never pile up when a clip doesn't rewrite a bone
   if (W.u) W.u(dt, T);
   if (++envTick % 30 === 1 || envTick < 4) tuneEnv();
   if (GFX.hi && comp) { const s = W.s; rpass.scene = s; rpass.camera = W.c; fin.uniforms.exposure.value = R.toneMappingExposure; bloom.strength = W.bloom ?? .25;
@@ -78,7 +78,7 @@ export function newWorld(bg, fov = 50) {
   W.c.children.slice().forEach(c => W.c.remove(c));
   W.s = new THREE.Scene(); W.s.background = new THREE.Color(bg);
   W.c = new THREE.PerspectiveCamera(fov, 1, .1, 400);
-  W.u = null; W.o = {}; W.chars = []; W.envK = undefined; W.bloom = undefined; envTick = 0;
+  W.u = null; W.o = {}; W.chars = []; W.envK = undefined; W.bloom = undefined; W.far2 = 0; envTick = 0;
   if (SKYS.includes(bg)) skyDome(W.s, bg); else if (NIGHTS.includes(bg)) starDome(W.s, bg);
   if (!comp && GFX.hi) buildComposer();
   resize(); return W;
