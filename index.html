@@ -67,8 +67,32 @@ html,body{margin:0;height:100%;background:#0b1626;font-family:Heebo,-apple-syste
 .tcard{position:absolute;left:0;right:0;bottom:0;padding:70px 20px 20px;text-align:center;background:linear-gradient(transparent,#000c 45%)}
 .tcard h1{font-size:38px;font-weight:900;margin:0;line-height:1.05;text-shadow:0 3px 10px #000}
 .tcard p{font-size:15px;margin:8px auto 0;max-width:340px;line-height:1.45}
-#load{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;font-size:18px;font-weight:700;text-align:center;padding:20px}
-.lb{width:220px;height:10px;background:#fff2;border-radius:6px;overflow:hidden}.lb i{display:block;height:100%;width:0;background:#ffcc33}
+#load{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:20px;overflow:hidden;color:#fff;background:radial-gradient(ellipse 120% 60% at 50% 112%,#2a9a4a 0%,#145a2c 30%,#0a2a1c 52%,#050b18 78%);transition:opacity .7s ease}
+#load.out{opacity:0;pointer-events:none}
+#load .beam{position:absolute;top:-10%;width:46%;height:95%;background:linear-gradient(180deg,#fff8d6cc,#fff8d600 85%);filter:blur(6px);opacity:.28;transform-origin:50% 0;animation:sway 5s ease-in-out infinite alternate}
+#load .beam.l{left:-12%;transform:rotate(-24deg)}#load .beam.r{right:-12%;transform:rotate(24deg);animation-delay:-2.5s}
+@keyframes sway{from{transform:rotate(var(--a,-30deg))}to{transform:rotate(var(--b,-16deg))}}
+#load .beam.l{--a:-32deg;--b:-18deg}#load .beam.r{--a:32deg;--b:18deg}
+#load .lamp{position:absolute;top:2%;width:46px;height:14px;border-radius:4px;background:#fffbe6;box-shadow:0 0 30px 12px #fff6c0aa}#load .lamp.l{left:8%}#load .lamp.r{right:8%}
+#load .pitch{position:absolute;left:50%;bottom:-38%;width:150%;height:70%;transform:translateX(-50%) perspective(400px) rotateX(58deg);background:repeating-linear-gradient(90deg,#2fa451 0 9%,#27933f 9% 18%);border:3px solid #ffffff55;border-radius:6px}
+#load .pitch:before{content:'';position:absolute;left:50%;top:0;bottom:0;width:3px;background:#ffffff66}
+#load .pitch:after{content:'';position:absolute;left:50%;top:50%;width:26%;height:46%;border:3px solid #ffffff66;border-radius:50%;transform:translate(-50%,-50%)}
+#load .ldball{position:relative;font-size:64px;line-height:1;animation:bounce 1s cubic-bezier(.3,0,.7,1) infinite alternate;filter:drop-shadow(0 10px 8px #0008);z-index:1}
+#load .ldball span{display:inline-block;animation:spin 1.6s linear infinite}
+#load .shadow{width:60px;height:10px;border-radius:50%;background:#0007;margin-top:-6px;animation:shad 1s cubic-bezier(.3,0,.7,1) infinite alternate;z-index:1}
+@keyframes bounce{from{transform:translateY(-38px)}to{transform:translateY(0)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes shad{from{transform:scale(.55);opacity:.4}to{transform:scale(1);opacity:.8}}
+#load h1{margin:6px 0 0;font:900 34px Heebo,Arial;letter-spacing:.5px;background:linear-gradient(180deg,#fff 30%,#ffd54f 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 10px #ffcc3366);z-index:1}
+#load .lds{font:600 15px Heebo,Arial;color:#cfe8d6;margin-top:-6px;z-index:1}
+#load .lbar{position:relative;width:min(280px,78vw);height:16px;margin-top:14px;border-radius:10px;background:#0b3a1f;border:2px solid #ffffff44;box-shadow:inset 0 2px 6px #0008;z-index:1}
+#load .lbar:after{content:'';position:absolute;inset:6px 0;border-top:2px dashed #ffffff33}
+#load .lbf{position:absolute;inset:0 auto 0 0;width:0;border-radius:8px;background:linear-gradient(90deg,#ffb300,#ffd54f,#fff3c4,#ffd54f);background-size:200% 100%;animation:shine 1.4s linear infinite;transition:width .3s ease;z-index:1}
+@keyframes shine{to{background-position:-200% 0}}
+#load .lbb{position:absolute;top:50%;left:0;font-size:22px;transform:translate(-50%,-50%);transition:left .3s ease;z-index:2}
+#load .lbb span{display:inline-block;animation:spin .9s linear infinite}
+#load .lpc{font:800 14px Heebo,Arial;color:#ffd54f;z-index:1}
+#load .ltip{min-height:40px;max-width:300px;font:600 14px Heebo,Arial;color:#e8f5e9;background:#00000055;border:1px solid #ffffff22;border-radius:12px;padding:8px 12px;z-index:1;transition:opacity .4s}
+#load .ltip.hide{opacity:0}
+#load .err{color:#ff8a80}
 /* joystick + action */
 .ctrl{display:flex;align-items:center;gap:12px;direction:ltr}
 .joy{width:120px;height:120px;border-radius:50%;background:radial-gradient(#ffffff22,#ffffff0d);border:2px solid #ffffff33;position:relative;touch-action:none;flex:none}
@@ -152,7 +176,7 @@ input.nm{font:inherit;font-size:17px;padding:10px;border-radius:10px;border:none
     </div>
     <button id="tbtn" aria-label="טבלה וסטטיסטיקות">📊</button><button id="nbtn" aria-label="קריינות">🔊</button><button id="mbtn" aria-label="מוזיקה">🎵</button><button id="gbtn" aria-label="איכות גרפיקה">✨</button>
   </div>
-  <div id="scene"><canvas id="gl"></canvas><div id="ov"><div id="load">טוען את השחקנים... ⚽<div class="lb"><i id="lbi"></i></div></div></div></div>
+  <div id="scene"><canvas id="gl"></canvas><div id="ov"></div><div id="load"><i class="beam l"></i><i class="beam r"></i><i class="lamp l"></i><i class="lamp r"></i><div class="pitch"></div><div class="ldball"><span>⚽</span></div><div class="shadow"></div><h1>יום בחיי כדורגלן</h1><div class="lds">הקריירה שלך מתחילה עכשיו</div><div class="lbar"><div class="lbf" id="lbi"></div><span class="lbb" id="lbb"><span>⚽</span></span></div><div class="lpc" id="lpc">טוען את השחקנים… 0%</div><div class="ltip" id="ltip">💡 טיפ: אימון טוב באמצע השבוע = משחק טוב בסופ״ש</div></div></div>
   <div id="ui"></div>
   <div id="modal"><div class="box" id="mbox"></div></div>
 </div>

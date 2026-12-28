@@ -1822,7 +1822,10 @@ function transferTalk(pos, avg, again) { setMood('tense');
   try {
     const files = [['ch38', 'models/ch38.json', 1431726], ['ch28', 'models/ch28.json', 1454359], ['ch26', 'models/ch26.json', 1649756], ['anims', 'models/anims.json', 3176120]];
     const TOT = files.reduce((a, f) => a + f[2], 0), got = {};
-    const show = () => { const n = Object.values(got).reduce((a, b) => a + b, 0); const e = $('#lbi'); if (e) e.style.width = Math.min(100, n / TOT * 100) + '%' };
+    const STEPS = ['טוען את השחקנים…', 'מכין את המגרש…', 'מדליק את הזרקורים…', 'מחמם את השרירים…', 'בונה את פריז…'];
+    const TIPS = ['💡 טיפ: אימון טוב באמצע השבוע = משחק טוב בסופ״ש', '🗼 אחרי האימון אפשר לטייל בפריז – 26 אטרקציות מחכות', '🛵 בפריז אפשר לשכור קטנוע או רכב ולנסוע בעיר', '🪩 מסיבה במועדון כיפית – אבל למחרת קמים עייפים', '💐 פרחים לפני דייט עושים את כל ההבדל', '📣 האוהדים אוהבים סלפי – אבל המאמן אוהב אימונים', '🥗 תזונה טובה = יותר אנרגיה במגרש'];
+    let ti = 0; const tipT = setInterval(() => { const e = $('#ltip'); if (!e) return clearInterval(tipT); e.classList.add('hide'); setTimeout(() => { ti = (ti + 1) % TIPS.length; e.textContent = TIPS[ti]; e.classList.remove('hide') }, 400) }, 3200);
+    const show = () => { const n = Object.values(got).reduce((a, b) => a + b, 0), pc = Math.min(100, n / TOT * 100); const e = $('#lbi'), b = $('#lbb'), t = $('#lpc'); if (e) e.style.width = pc + '%'; if (b) b.style.left = pc + '%'; if (t) t.textContent = `${STEPS[Math.min(STEPS.length - 1, pc / 20 | 0)]} ${pc | 0}%` };
     const fetchText = async (k, u) => { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + u); const rd = r.body.getReader(), parts = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; got[k] = n; show() } return new TextDecoder().decode(await new Blob(parts).arrayBuffer()) };
     const toGLB = async txt => {
       const j = JSON.parse(txt); const uri = j.buffers[0].uri; delete j.buffers[0].uri;
@@ -1839,6 +1842,8 @@ function transferTalk(pos, avg, again) { setMood('tense');
     const gltf = null; setModels(models, JSON.parse(txts[3]));
     hud();
     window.__G = { attraction, dismount, startDog, startFanChase, dare, parisClub, vehicleMenu, taxi, setGfx, DBG, talkGuy, bend, idle, talkGirl, dateDinner, atMine, atHers, hub, mall, mallSpot, mallFans, gamesShop, clothesShop, sushiBar, concert, bakery, bakerySpot, paris, parisStation, callFriend, streetFan, buy, night, hubPop, scrollPhone, eatScene, transferTalk, playScene, adShoot, sprintRace, input, S, contract, gymSession, runToTraining, subScene, shop, phoneEvent, skipToMatch, nextSeg, creator, titleScreen, startDay, bedroom, kitchen, commute, hub, locker, kickoff, pressConf, fansScene, evening, matchMorning, seasonEnd, newCareer, attackMoment, defendMoment, matchWorld, runDrill, W, coachOffice };
-    if (location.hash.startsWith('#t-')) return; titleScreen();
-  } catch (e) { console.error(e); LD.textContent = 'שגיאה בטעינה – רענן את הדף (' + (e && e.message || e) + ')' }
+    clearInterval(tipT); { const t = $('#lpc'); if (t) t.textContent = 'מוכן! ⚽ 100%' } const e2 = $('#lbi'); if (e2) e2.style.width = '100%';
+    const fade = () => setTimeout(() => { LD.classList.add('out'); setTimeout(() => LD.remove(), 800) }, 350);
+    if (location.hash.startsWith('#t-')) { LD.remove(); return } titleScreen(); fade();
+  } catch (e) { console.error(e); const t = $('#lpc'); if (t) { t.className = 'lpc err'; t.textContent = 'שגיאה בטעינה – רענן את הדף (' + (e && e.message || e) + ')' } }
 })();
